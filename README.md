@@ -61,6 +61,9 @@ After that, click the **Solar Scorecard for EG4** icon on your desktop whenever 
 **What you'll be asked:** your EG4 login; when the solar started; battery size; the direction and tilt of each group of
 panels; your town or ZIP code; your electric price, credit and fixed charge; and, if you want payback, what you paid.
 
+Each question is explained, with pictures, in the
+**[Setup Guide](https://github.com/papac0rn/solar-scorecard-for-eg4/wiki/Setup-Guide)**.
+
 **To change something later:** Start menu → **Solar Scorecard for EG4** → **Settings**. When your electric price changes,
 enter the new price and the date it began. Older days keep the old price.
 
@@ -97,6 +100,7 @@ the same place Windows keeps its own.
 
 - **"EG4 didn't accept that."** Try the same login on the [website](https://monitor.eg4electronics.com) first.
 - **The download stopped.** Click the icon again. It carries on where it stopped.
+- **More answers** are in the [wiki](https://github.com/papac0rn/solar-scorecard-for-eg4/wiki/Troubleshooting).
 - **Anything else:** [open an issue](https://github.com/papac0rn/solar-scorecard-for-eg4/issues). Please don't post your
   password or serial number.
 
