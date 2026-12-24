@@ -1,0 +1,820 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Solar Scorecard for EG4</title>
+<style>
+/* Grid-operations console: verdict, instrument grid, trace cards, ledger tables. */
+:root{
+  color-scheme:dark;
+  --bg:#0d1020; --panel:#141931; --panel2:#1a2040; --rule:#2a3157; --grid:#222a4c;
+  --fg:#e4e7f6; --dim:#98a0c8; --faint:#6f78a6;
+  --a1:#f2b950; --a2:#4fd0c4; --a3:#c592f5; --total:#e4e7f6; --ac:#7f8fd8;
+  --ok:#62d594; --watch:#f2b950; --act:#ff7d6e; --info:#7fb0ff;
+  --mono:ui-monospace,"SF Mono","Cascadia Mono","JetBrains Mono",Menlo,Consolas,"Liberation Mono",monospace;
+}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--mono);font-size:13.5px;line-height:1.55;
+  padding-inline:16px;padding-block:22px 48px;font-variant-numeric:tabular-nums}
+a{color:var(--info);text-decoration:none}
+a:hover{text-decoration:underline}
+.wrap{width:100%;max-width:1160px;margin-inline:auto;display:flex;flex-direction:column;gap:22px}
+.wrap>*{min-width:0}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:8px 24px;border-bottom:1px solid var(--rule);padding-bottom:10px}
+header .id{letter-spacing:.14em;text-transform:uppercase;color:var(--dim);font-size:11.5px}
+header .id b{color:var(--fg);font-weight:600}
+.live{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;border:1px solid var(--rule);background:var(--panel);padding:8px 12px;font-size:12px;color:var(--dim)}
+.live .k{font-size:10.5px;letter-spacing:.13em;text-transform:uppercase;color:var(--faint)}
+.live b{color:var(--fg);font-weight:600}
+.live .money{color:var(--ok);font-size:16px;font-weight:600}
+.live.bad .money{color:var(--watch)}
+.nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;justify-content:space-between}
+.crumb{display:flex;flex-wrap:wrap;gap:4px 8px;font-size:12px;color:var(--dim);letter-spacing:.06em}
+.crumb .sep{color:var(--faint)}
+.crumb b{color:var(--fg);font-weight:600}
+.arrows{display:flex;gap:6px}
+.btn{display:inline-block;border:1px solid var(--rule);background:var(--panel);color:var(--fg);padding:3px 12px;font-size:12px;font-family:var(--mono)}
+.btn:hover{background:var(--panel2);text-decoration:none}
+.btn.off{color:var(--faint);pointer-events:none;opacity:.5}
+.verdict{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--rule);border-left:3px solid var(--ok);padding:18px 20px;display:flex;flex-direction:column;gap:10px}
+.verdict.watch{border-left-color:var(--watch)} .verdict.act{border-left-color:var(--act)} .verdict.info{border-left-color:var(--info)}
+.verdict .tag{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--ok)}
+.verdict.watch .tag{color:var(--watch)} .verdict.act .tag{color:var(--act)} .verdict.info .tag{color:var(--info)}
+.verdict h1{margin:0;font-size:clamp(18px,3vw,25px);line-height:1.28;font-weight:600;text-wrap:balance}
+.verdict p{margin:0;color:var(--dim);max-width:92ch}
+.verdict p b{color:var(--fg);font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font-size:11.5px;padding:3px 9px;border:1px solid var(--rule);color:var(--dim)}
+.chip i{font-style:normal;margin-right:6px}
+.c-ok i{color:var(--ok)} .c-watch i{color:var(--watch)} .c-act i{color:var(--act)} .c-info i{color:var(--info)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule)}
+.stat{background:var(--panel);padding:12px 14px;min-width:0}
+.stat .k{font-size:10.5px;letter-spacing:.13em;text-transform:uppercase;color:var(--faint)}
+.stat .v{font-size:23px;font-weight:600;line-height:1.25;margin-top:3px;overflow-wrap:anywhere}
+.stat .v small{font-size:12px;color:var(--dim);font-weight:400;margin-left:3px}
+.stat .v.two{font-size:20px;display:flex;gap:14px;align-items:baseline;flex-wrap:wrap}
+.stat .s{font-size:11.5px;color:var(--dim);margin-top:2px}
+.stat .s a{color:var(--info)}
+.v.act{color:var(--act)} .v.watch{color:var(--watch)} .v.ok{color:var(--ok)}
+h2{font-size:11.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);margin:0 0 10px;font-weight:600;display:flex;align-items:center;gap:10px}
+h2::after{content:"";flex:1;height:1px;background:var(--rule)}
+.ledger{display:flex;flex-direction:column;border:1px solid var(--rule)}
+.row{display:grid;grid-template-columns:74px 220px minmax(0,1fr);gap:4px 16px;padding:12px 14px;background:var(--panel);border-top:1px solid var(--rule)}
+.row:first-child{border-top:0}
+.pill{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;padding:2px 0;text-align:center;border:1px solid;align-self:start}
+.p-ok{color:var(--ok)} .p-watch{color:var(--watch)} .p-act{color:var(--act)} .p-info{color:var(--info)}
+.row .t{font-weight:600}
+.row .d{color:var(--dim);min-width:0}
+.row .d b{color:var(--fg);font-weight:600}
+.row .d .act{display:block;margin-top:4px;color:var(--fg)}
+@media (max-width:720px){.row{grid-template-columns:74px minmax(0,1fr)}.row .d{grid-column:1/-1}}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:22px}
+.card{background:var(--panel);border:1px solid var(--rule);padding:12px 12px 6px;min-width:0}
+.card .cap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 14px;margin-bottom:4px}
+.card .cap b{font-weight:600;font-size:12.5px}
+.lg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11px;color:var(--dim)}
+.lg span::before{content:"";display:inline-block;width:14px;height:2px;margin-right:5px;vertical-align:middle;background:var(--c)}
+.lg span.sq::before{height:9px;width:9px}
+.lg span.hatch::before{height:9px;width:9px;background:repeating-linear-gradient(45deg,var(--c) 0 2px,transparent 2px 4px)}
+.lg span.dash::before{height:0;background:none;border-top:2px dashed var(--c)}
+.scroll{overflow-x:auto}
+.scroll svg{display:block;width:100%;min-width:560px;height:auto}
+.scroll.narrow svg{min-width:440px}
+.chart svg{display:block;width:100%;height:auto}
+.card p{margin:6px 2px 8px;color:var(--dim);font-size:12px}
+.card p b{color:var(--fg);font-weight:600}
+svg .grid{stroke:var(--grid);stroke-width:1}
+svg .axis{stroke:var(--rule);stroke-width:1}
+svg .zero{stroke:var(--faint);stroke-width:1}
+svg .tick{fill:var(--faint);font:10.5px var(--mono)}
+svg .unit{fill:var(--faint);font:10px var(--mono);letter-spacing:.08em}
+svg .note{fill:var(--dim);font:10.5px var(--mono)}
+svg .ln{fill:none;stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round}
+svg .ghost{fill:var(--faint);fill-opacity:.28}
+svg .clk{cursor:pointer}
+svg .clk:hover rect.hit{fill:var(--info);fill-opacity:.1}
+svg rect.hit{fill:transparent}
+svg .cell{cursor:pointer}
+svg .cell:hover{stroke:var(--fg);stroke-width:1}
+.tbl{overflow-x:auto;border:1px solid var(--rule);background:var(--panel)}
+table{border-collapse:collapse;width:100%;min-width:780px;font-size:12.5px}
+th,td{padding:7px 10px;text-align:right;border-top:1px solid var(--rule);white-space:nowrap}
+th{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);font-weight:600;border-top:0}
+th:first-child,td:first-child{text-align:left}
+td.hot{color:var(--act)} td.warn{color:var(--watch)} td.mut{color:var(--faint)}
+tr.tot td{font-weight:600;background:var(--panel2)}
+tr.go{cursor:pointer} tr.go:hover td{background:var(--panel2)}
+tr.none td{color:var(--faint)}
+
+td.l{text-align:left}
+.flag{display:inline-block;font-size:10px;letter-spacing:.08em;padding:0 5px;border:1px solid;margin-left:4px}
+.f-watch{color:var(--watch)} .f-info{color:var(--info)} .f-act{color:var(--act)} .f-ok{color:var(--ok)}
+ol.todo{margin:0;padding:0;list-style:none;counter-reset:n;display:flex;flex-direction:column;border:1px solid var(--rule)}
+ol.todo li{counter-increment:n;display:grid;grid-template-columns:34px minmax(0,1fr);gap:0 10px;padding:11px 14px;background:var(--panel);border-top:1px solid var(--rule);color:var(--dim)}
+ol.todo li:first-child{border-top:0}
+ol.todo li::before{content:counter(n,decimal-leading-zero);color:var(--faint)}
+.banner{border:1px solid var(--rule);border-left:3px solid var(--info);background:var(--panel);padding:10px 14px;color:var(--dim);font-size:12.5px}
+.banner.watch{border-left-color:var(--watch)}
+.banner b{color:var(--fg)}
+svg .ghost.target{fill:#5b679f;fill-opacity:1;opacity:1;stroke:none}
+.banner.good{border-color:var(--ok);border-left-color:var(--ok);background:rgba(98,213,148,.1)}
+.banner.good b{color:var(--ok)}
+.verdict{position:relative}
+.verdict.hasbadge h1,.verdict.hasbadge p{padding-right:310px}
+.ybadge{position:absolute;top:50%;transform:translateY(-50%);right:18px;min-width:270px;text-align:right;border:2px solid var(--bc);padding:14px 22px;background:var(--panel)}
+.ybadge .k{font-size:14px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint)}
+.ybadge .v{font-size:68px;font-weight:600;line-height:1.2;color:var(--bc)}
+.ybadge .s{font-size:15px;color:var(--dim)}
+.ybadge .stale{font-size:10.5px;color:var(--watch);margin-top:3px}
+@media (max-width:720px){.ybadge{position:static;transform:none;margin-bottom:4px;align-self:flex-start;text-align:left}.verdict.hasbadge h1,.verdict.hasbadge p{padding-right:0}}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:6px 20px;padding:4px 2px 10px;font-size:12.5px}
+.kv div span{display:block;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint)}
+.kv div b{font-weight:600}
+.verd-line{margin:2px 2px 8px;padding:8px 12px;border-left:3px solid var(--act);background:var(--panel2);color:var(--fg);font-size:12.5px}
+footer{color:var(--faint);font-size:11.5px;border-top:1px solid var(--rule);padding-top:10px;display:flex;flex-direction:column;gap:4px}
+@media (max-width:520px){body{padding-inline:12px}.stat .v{font-size:20px}}
+</style>
+</head>
+<body>
+<script id="data" type="application/json">__DATA__</script>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="id"><b>Solar Scorecard</b> for EG4<span id="sys"></span></div>
+      <div class="id" id="through"></div>
+    </div>
+    <div class="live" id="live"></div>
+  </header>
+  <div class="nav" id="nav"></div>
+  <main id="view" class="wrap" style="gap:22px"></main>
+  <footer id="foot"></footer>
+</div>
+<script>
+"use strict";
+const D = JSON.parse(document.getElementById('data').textContent);
+const HTTP = location.protocol === 'http:' || location.protocol === 'https:';
+const META = D.meta || {};
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const HEX = {missing:'#3a4060'};
+
+/* ---------- helpers ---------- */
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const num = (v, d = 1) => (v == null || isNaN(v)) ? '—' : Number(v).toLocaleString('en-US', {minimumFractionDigits: d, maximumFractionDigits: d});
+const usd = (v, d = 2) => (v == null || isNaN(v)) ? '—' : (v < 0 ? '−' : '') + '$' + Math.abs(v).toLocaleString('en-US', {minimumFractionDigits: d, maximumFractionDigits: d});
+const pct = (v, d = 1) => (v == null) ? '—' : num(v, d) + ' %';
+const sum = a => (a || []).reduce((s, x) => s + (x || 0), 0);
+const pad = n => String(n).padStart(2, '0');
+const mLabel = m => m ? MON[+m.slice(5, 7) - 1] + ' ' + m.slice(0, 4) : '—';
+const dLabel = d => d ? MON[+d.slice(5, 7) - 1] + ' ' + (+d.slice(8, 10)) : '—';
+const dFull = d => d ? dLabel(d) + ', ' + d.slice(0, 4) : '—';
+const toU = s => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
+const fromU = u => { const x = new Date(u); return x.getUTCFullYear() + '-' + pad(x.getUTCMonth() + 1) + '-' + pad(x.getUTCDate()); };
+const addDays = (s, n) => fromU(toU(s) + n * 86400000);
+const dow = s => new Date(toU(s)).getUTCDay();
+const dim = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
+const localToday = () => { const x = new Date(); return x.getFullYear() + '-' + pad(x.getMonth() + 1) + '-' + pad(x.getDate()); };
+const hmm = mins => Math.floor(mins / 60) + ' h ' + pad(Math.round(mins % 60)) + ' m';
+const sty = c => 'style="fill:' + c + '"';
+
+const DAYS = (D.days || []).slice().sort((a, b) => a.date < b.date ? -1 : 1);
+const DAYMAP = {}; DAYS.forEach(d => DAYMAP[d.date] = d);
+const MONTHS = (D.months || []).slice().sort((a, b) => a.month < b.month ? -1 : 1);
+const MONMAP = {}; MONTHS.forEach(m => MONMAP[m.month] = m);
+const YEARS = (D.years || []).slice().sort((a, b) => a.year - b.year);
+const YEARMAP = {}; YEARS.forEach(y => YEARMAP[y.year] = y);
+const CODES = D.codes || [];
+const SNOW = '#b4c8f0', EX = D.expected || null, ACOL = ['var(--a1)', 'var(--a2)', 'var(--a3)'];
+const NM = META.arrays || ['Array 1'], NA = NM.length;
+const SHORT = new Set(NM.map(n => n[0])).size === NA ? NM.map(n => n[0]) : NM;
+const HB = META.battery_kwh > 0 || MONTHS.some(m => m.discharge > 5);          // has a battery
+const PVMAX = Math.max(10, Math.ceil(Math.max(0, ...DAYS.map(d => d.pv || 0)) / 10) * 10);
+const LIFE = DAYS.reduce((a, d) => a + ((d.savings && d.savings.total) || 0), 0);
+const PB = D.payback || {missing: ''};
+const hasPB = PB && !PB.missing;
+const EARLY = hasPB && PB.early ? 'The payback date and yearly return appear after about a year of data (' + PB.early.need + ' days, ' + PB.early.have + ' so far), because summer and winter are so different.' : '';
+const TODAY = localToday();
+
+/* ---------- small html builders ---------- */
+function stat(k, v, unit, sub, cls, color) {
+  return '<div class="stat"><div class="k">' + k + '</div><div class="v ' + (cls || '') + '"' + (color ? ' style="color:' + color + '"' : '') + '>' + v +
+    (unit ? '<small>' + unit + '</small>' : '') + '</div>' + (sub ? '<div class="s">' + sub + '</div>' : '') + '</div>';
+}
+function stat2(k, a, au, b, bu, sub) {
+  return '<div class="stat"><div class="k">' + k + '</div><div class="v two"><span>' + a + '<small>' + au + '</small></span><span>' + b + '<small>' + bu + '</small></span></div>' +
+    (sub ? '<div class="s">' + sub + '</div>' : '') + '</div>';
+}
+function verdictBox(tone, tag, h, p, chips, badge) {
+  return '<section class="verdict ' + (tone || '') + (badge ? ' hasbadge' : '') + '">' + (badge || '') + '<div class="tag">● ' + esc(tag) + '</div><h1>' + h + '</h1>' + (p ? '<p>' + p + '</p>' : '') +
+    (chips && chips.length ? '<div class="chips">' + chips.map(c => '<span class="chip c-' + c[0] + '"><i>' + ({ok:'●', watch:'◆', act:'▲', info:'○'}[c[0]] || '●') + '</i>' + esc(c[1]) + '</span>').join('') + '</div>' : '') + '</section>';
+}
+const sec = (title, body) => '<section><h2>' + title + '</h2>' + body + '</section>';
+function card(title, legend, body, note, extra) {
+  return '<div class="card"' + (extra || '') + '><div class="cap"><b>' + title + '</b>' + (legend ? '<div class="lg">' + legend + '</div>' : '') + '</div>' + body + (note ? '<p>' + note + '</p>' : '') + '</div>';
+}
+const lg = (c, t, k) => '<span class="' + (k || 'sq') + '" style="--c:' + c + '">' + t + '</span>';
+
+/* ---------- chart primitives ---------- */
+function niceStep(raw) {
+  if (!(raw > 0)) return 1;
+  const p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p;
+  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p;
+}
+function fmtTick(v, step) { return step >= 1 ? num(v, 0) : num(v, step >= .1 ? 1 : 2); }
+
+/* two-sided stacked bar chart. items: [{label, href, up:[{v,c,n}], down:[{v,c,n}], ghost, tip, top}] */
+function barChart(o) {
+  const W = o.W || 1060, H = o.H || 300, L = 54, R = 12, T = 30, B = 30, items = o.items, n = items.length;
+  let up = 0, dn = 0;
+  items.forEach(it => {
+    it.upT = sum((it.up || []).map(x => x.v)); it.dnT = sum((it.down || []).map(x => x.v));
+    up = Math.max(up, it.upT, it.ghost || 0); dn = Math.max(dn, it.dnT);
+  });
+  if (up + dn <= 0) up = 1;
+  const step = niceStep((up + dn) / (o.ticks || 5));
+  const uN = Math.max(Math.ceil(up / step - 1e-9), 1), dN = Math.ceil(dn / step - 1e-9);
+  const ymax = uN * step, ymin = -dN * step, sc = (H - T - B) / (ymax - ymin);
+  const y = v => T + (ymax - v) * sc, slot = (W - L - R) / n, bw = Math.min(slot * .68, 46);
+  let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(o.aria || 'chart') + '">';
+  for (let k = -dN; k <= uN; k++) {
+    const v = k * step;
+    s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v).toFixed(1) + '" y2="' + y(v).toFixed(1) + '" class="grid"/><text x="' + (L - 6) + '" y="' + (y(v) + 3.5).toFixed(1) + '" class="tick" text-anchor="end">' + fmtTick(v, step) + '</text>';
+  }
+  s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(0).toFixed(1) + '" y2="' + y(0).toFixed(1) + '" class="zero"/><text x="' + (L - 40) + '" y="14" class="unit">' + esc(o.unit || '') + '</text>';
+  if (o.upLabel) s += '<text x="' + (L + 4) + '" y="' + (T - 6) + '" class="unit">' + esc(o.upLabel) + '</text>';
+  if (o.downLabel && dN) s += '<text x="' + (L + 4) + '" y="' + (y(0) + 13).toFixed(1) + '" class="unit">' + esc(o.downLabel) + '</text>';
+  items.forEach((it, i) => {
+    const cx = L + slot * (i + .5), x0 = cx - bw / 2;
+    let g = '<g' + (it.href ? ' class="clk" data-go="' + it.href + '"' : '') + '><title>' + esc(it.tip || it.label) + '</title>';
+    if (it.href) g += '<rect class="hit" x="' + (cx - slot / 2).toFixed(1) + '" y="' + T + '" width="' + slot.toFixed(1) + '" height="' + (H - T - B) + '"/>';
+    if (it.ghost > 0) g += '<rect class="ghost' + (o.target ? ' target' : '') + '" x="' + (x0 - 3).toFixed(1) + '" y="' + y(it.ghost).toFixed(1) + '" width="' + (bw + 6).toFixed(1) + '" height="' + (y(0) - y(it.ghost)).toFixed(1) + '"/>';
+    let acc = 0;
+    (it.up || []).forEach(p => { if (!(p.v > 0)) return; const y1 = y(acc + p.v), h = y(acc) - y1; acc += p.v; g += '<rect x="' + x0.toFixed(1) + '" y="' + y1.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(h, .6).toFixed(1) + '" style="fill:' + p.c + '"/>'; });
+    if (it.top != null && it.upT > 0 && slot > 22) g += '<text x="' + cx.toFixed(1) + '" y="' + (y(o.target ? Math.max(it.upT, it.ghost || 0) : it.upT) - (o.target ? 6 : 4)).toFixed(1) + '" class="note" text-anchor="middle" style="fill:var(--fg)">' + it.top + '</text>';
+    if (o.target && it.ghost > 0) g += '<line x1="' + (x0 - 5).toFixed(1) + '" x2="' + (x0 + bw + 5).toFixed(1) + '" y1="' + y(it.ghost).toFixed(1) + '" y2="' + y(it.ghost).toFixed(1) + '" style="stroke:var(--fg);stroke-width:2.5"/>';
+    acc = 0;
+    (it.down || []).forEach(p => { if (!(p.v > 0)) return; const y0 = y(-acc), h = y(-acc - p.v) - y0; acc += p.v; g += '<rect x="' + x0.toFixed(1) + '" y="' + y0.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(h, .6).toFixed(1) + '" style="fill:' + p.c + '"/>'; });
+    g += '</g>';
+    s += g;
+    if (i % (o.every || 1) === 0) s += '<text x="' + cx.toFixed(1) + '" y="' + (H - B + 17) + '" class="tick" text-anchor="middle">' + esc(it.label) + '</text>';
+  });
+  return '<div class="scroll"><svg viewBox="0 0 ' + W + ' ' + H + '"' + s.slice(s.indexOf('" role')) + '</svg></div>';
+}
+
+/* simple multi-line chart. series: [{pts:[[x,y]...], c, w}] xs: numeric domain */
+function lineChart(o) {
+  const W = o.W || 1060, H = o.H || 230, L = 46, R = 12, T = 22, B = 28;
+  const x = v => L + (v - o.x0) / (o.x1 - o.x0) * (W - L - R), y = v => T + (o.y1 - v) / (o.y1 - o.y0) * (H - T - B);
+  let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img">';
+  const step = o.step || niceStep((o.y1 - o.y0) / 5);
+  for (let v = o.y0; v <= o.y1 + 1e-9; v += step) s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v).toFixed(1) + '" y2="' + y(v).toFixed(1) + '" class="grid"/><text x="' + (L - 6) + '" y="' + (y(v) + 3.5).toFixed(1) + '" class="tick" text-anchor="end">' + fmtTick(v, step) + '</text>';
+  s += '<text x="' + L + '" y="12" class="unit">' + esc(o.unit || '') + '</text>';
+  (o.xt || []).forEach(t => { s += '<text x="' + x(t[0]).toFixed(1) + '" y="' + (H - 9) + '" class="tick" text-anchor="middle">' + esc(t[1]) + '</text>'; });
+  (o.hlines || []).forEach(h => { s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(h.v).toFixed(1) + '" y2="' + y(h.v).toFixed(1) + '" stroke="' + h.c + '" stroke-dasharray="5 4"/><text x="' + (W - R - 2) + '" y="' + (y(h.v) - 4).toFixed(1) + '" class="note" text-anchor="end">' + esc(h.t) + '</text>'; });
+  (o.series || []).forEach(se => {
+    let d = '', pen = false;
+    se.pts.forEach(p => { if (p[1] == null) { pen = false; return; } d += (pen ? 'L' : 'M') + x(p[0]).toFixed(1) + ' ' + y(p[1]).toFixed(1); pen = true; });
+    s += '<path d="' + d + '" class="ln" style="stroke:' + se.c + '"' + (se.dash ? ' stroke-dasharray="' + se.dash + '"' : '') + '/>';
+  });
+  return '<div class="scroll"><svg viewBox="' + '0 0 ' + W + ' ' + H + '"' + s.slice(s.indexOf('" role')) + '</svg></div>';
+}
+
+/* colour helpers */
+function hex2rgb(h) { return [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); }
+function ramp(v, stops) {
+  if (v <= stops[0][0]) return stops[0][1];
+  for (let i = 1; i < stops.length; i++) if (v <= stops[i][0]) {
+    const a = stops[i - 1], b = stops[i], t = (v - a[0]) / (b[0] - a[0]), ca = hex2rgb(a[1]), cb = hex2rgb(b[1]);
+    return 'rgb(' + ca.map((c, k) => Math.round(c + (cb[k] - c) * t)).join(',') + ')';
+  }
+  return stops[stops.length - 1][1];
+}
+const PVSTOPS = [[0, '#232a52'], [.35 * PVMAX, '#5d4a2a'], [.65 * PVMAX, '#a87a28'], [PVMAX, '#ffd77a']];
+
+/* ---------- calendar heatmap (year) ---------- */
+function calendarHeat(year) {
+  const cell = 15, gap = 3, p = cell + gap, L = 34, T = 22;
+  const start = year + '-01-01', end = year + '-12-31', stop = TODAY < end ? TODAY : end;
+  const off = dow(start);
+  const weeks = Math.ceil((off + (toU(end) - toU(start)) / 86400000 + 1) / 7);
+  const W = L + weeks * p + 8, H = T + 7 * p + 6;
+  let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Daily PV calendar">';
+  ['Mon', 'Wed', 'Fri'].forEach((t, i) => { s += '<text x="0" y="' + (T + (1 + i * 2) * p + 11) + '" class="tick">' + t + '</text>'; });
+  let lastM = -1;
+  for (let u = toU(start), idx = 0; fromU(u) <= stop; u += 86400000, idx++) {
+    const d = fromU(u), col = Math.floor((off + idx) / 7), row = (off + idx) % 7, x = L + col * p, y = T + row * p;
+    const m = +d.slice(5, 7) - 1;
+    if (m !== lastM && (+d.slice(8, 10) <= 7 || idx === 0)) { if (row === 0 || idx === 0 || true) { s += '<text x="' + x + '" y="13" class="tick">' + MON[m] + '</text>'; lastM = m; } }
+    const r = DAYMAP[d];
+    let fill, tip, extra = '';
+    if (r && r.pv != null) {
+      fill = ramp(r.pv, PVSTOPS); tip = dFull(d) + ': ' + num(r.pv, 1) + ' kWh PV' + (r.partial ? ' (partial day, ' + (r.completeness_pct != null ? num(r.completeness_pct, 0) + '% of samples' : 'incomplete') + ')' : '') + (r.source === 'daily' ? ' (daily-totals tier)' : '');
+      if (r.partial) extra = '<circle cx="' + (x + cell - 4) + '" cy="' + (y + 4) + '" r="2.3" style="fill:var(--act);pointer-events:none"/>';
+    } else { fill = HEX.missing; tip = dFull(d) + ': no data'; }
+    const dim_ = !(r && r.pv != null);
+    s += '<g class="' + (r ? 'cell' : '') + '"' + (r ? ' data-go="#/day/' + d + '"' : '') + '><title>' + esc(tip) + '</title><rect x="' + x + '" y="' + y + '" width="' + cell + '" height="' + cell + '" rx="2" style="fill:' + fill + ';' + (dim_ ? 'fill-opacity:.35;stroke:var(--rule);stroke-dasharray:2 2' : '') + '"/>' + extra + '</g>';
+  }
+  s += '</svg>';
+  let leg = '<span style="display:inline-flex;align-items:center;gap:6px">0 <span style="display:inline-block;width:150px;height:9px;background:linear-gradient(90deg,' + PVSTOPS.map(q => q[1] + ' ' + (q[0] / PVMAX * 100).toFixed(0) + '%').join(',') + ')"></span> ' + PVMAX + ' kWh</span>' +
+    '<span style="display:inline-flex;align-items:center;gap:5px"><span style="display:inline-block;width:11px;height:11px;border:1px dashed var(--rule);background:' + HEX.missing + '55"></span>no data</span>' +
+    '<span style="display:inline-flex;align-items:center;gap:5px"><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--act)"></span>partial day</span>';
+  return card('Daily PV, ' + year, '<div class="lg" style="gap:4px 16px">' + leg + '</div>', '<div class="scroll narrow"><div style="min-width:860px">' + s + '</div></div>', 'Fixed colour scale, so months compare. Click a cell for that day.');
+}
+
+/* ---------- time-of-day x date heatmap (month) ---------- */
+function todHeat(month) {
+  const y = +month.slice(0, 4), mi = +month.slice(5, 7), nd = dim(y, mi), lim = META.ceiling_kw, c = lim || Math.max(1, ...DAYS.map(r => r.peak_kw || 0));
+  const top = lim ? 1.12 * c : c;
+  const stops = [[0, '#161c3a'], [.04 * c, '#232a52'], [.5 * c, '#8a6a2c'], [.93 * c, '#f2b950']].concat(lim ? [[c, '#ff7d6e'], [top, '#ffffff']] : [[c, '#ffd77a']]);
+  const L = 62, R = 10, T = 30, cw = (1060 - L - R) / 96, ch = 13, H = T + nd * ch + 10, W = 1060;
+  let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="PV by time of day and date">';
+  for (let h = 0; h <= 24; h += 3) s += '<text x="' + (L + h * 4 * cw).toFixed(1) + '" y="' + (T - 8) + '" class="tick" text-anchor="middle">' + pad(h) + ':00</text>';
+  let any = false;
+  for (let d = 1; d <= nd; d++) {
+    const ds = month + '-' + pad(d), r = DAMAP(ds), yy = T + (d - 1) * ch;
+    s += '<text x="' + (L - 6) + '" y="' + (yy + 10) + '" class="tick" text-anchor="end">' + MON[mi - 1] + ' ' + d + '</text>';
+    const prof = r && r.profile;
+    if (!prof) { s += '<rect x="' + L + '" y="' + yy + '" width="' + (96 * cw).toFixed(1) + '" height="' + (ch - 1) + '" style="fill:' + HEX.missing + ';fill-opacity:.25"/>'; continue; }
+    any = true;
+    let g = '<g class="clk" data-go="#/day/' + ds + '">';
+    for (let q = 0; q < 96; q++) {
+      const v = prof[q], x = L + q * cw;
+      if (v == null) { g += '<rect x="' + x.toFixed(2) + '" y="' + yy + '" width="' + (cw + .4).toFixed(2) + '" height="' + (ch - 1) + '" style="fill:' + HEX.missing + ';fill-opacity:.45"><title>' + dLabel(ds) + ' ' + pad(Math.floor(q / 4)) + ':' + pad((q % 4) * 15) + ' no data</title></rect>'; continue; }
+      if (v < .02 * c && (q < 20 || q > 80)) continue;
+      g += '<rect x="' + x.toFixed(2) + '" y="' + yy + '" width="' + (cw + .4).toFixed(2) + '" height="' + (ch - 1) + '" style="fill:' + ramp(v, stops) + '"><title>' + dLabel(ds) + ' ' + pad(Math.floor(q / 4)) + ':' + pad((q % 4) * 15) + '  ' + num(v, 2) + ' kW</title></rect>';
+    }
+    s += g + '</g>';
+  }
+  s += '</svg>';
+  const bar = '<span style="display:inline-flex;align-items:center;gap:6px">0 <span style="position:relative;display:inline-block;width:220px;height:10px;background:linear-gradient(90deg,' + stops.map(q => q[1] + ' ' + (q[0] / top * 100).toFixed(1) + '%').join(',') + ')">' +
+    (lim ? '<span style="position:absolute;left:' + (c / top * 100).toFixed(1) + '%;top:-4px;bottom:-4px;border-left:2px solid var(--fg)"></span>' : '') + '</span> ' + num(top, 1) + ' kW</span>' + (lim ? '<span>| = inverter limit ' + num(c, 1) + ' kW</span>' : '') +
+    '<span style="display:inline-flex;align-items:center;gap:5px"><span style="display:inline-block;width:11px;height:11px;background:' + HEX.missing + '66"></span>gap / no data</span>';
+  return card('PV by time of day', '<div class="lg" style="gap:4px 16px">' + bar + '</div>',
+    '<div class="scroll narrow"><div style="min-width:760px">' + s + '</div></div>',
+    any ? 'Rows are days, columns are 15-minute slots in local time. ' + (lim ? 'Red cells are at the inverter limit. ' : '') + 'Click a row for that day.' : 'No 5-minute profile data for this month.');
+}
+function DAMAP(d) { return DAYMAP[d]; }
+
+/* ---------- payback chart ---------- */
+function paybackChart(p) {
+  const idx = m => +m.slice(0, 4) * 12 + (+m.slice(5, 7) - 1);
+  const L_ = p.ledger || [], P_ = p.projection || [];
+  if (!L_.length) return '';
+  const i0 = idx(L_[0].month) - 1;
+  const lastP = P_.length ? idx(P_[P_.length - 1].month) : idx(L_[L_.length - 1].month);
+  const pbI = p.payback_month ? idx(p.payback_month) : null;
+  const i1 = pbI != null ? Math.min(lastP, pbI + 30) : lastP;
+  const ptsL = [[i0, 0]].concat(L_.map(r => [idx(r.month), r.cum, r]));
+  const ptsP = P_.filter(r => idx(r.month) <= i1).map(r => [idx(r.month), r.cum]);
+  const lastL = ptsL[ptsL.length - 1];
+  let ymax = Math.max(p.net_cost * 1.18, lastL[1] * 1.1);
+  ptsP.forEach(q => { if (q[0] <= i1 && q[1] <= p.net_cost * 1.6) ymax = Math.max(ymax, q[1] * 1.05); });
+  const step = niceStep(ymax / 5); ymax = Math.ceil(ymax / step) * step;
+  const W = 1060, H = 340, Lm = 62, R = 16, T = 28, B = 32;
+  const x = i => Lm + (i - i0) / (i1 - i0) * (W - Lm - R), y = v => T + (1 - v / ymax) * (H - T - B);
+  let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Payback curve">';
+  s += '<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#7fb0ff" stroke-width="2" stroke-opacity=".55"/></pattern></defs>';
+  for (let v = 0; v <= ymax + 1e-9; v += step) s += '<line x1="' + Lm + '" x2="' + (W - R) + '" y1="' + y(v).toFixed(1) + '" y2="' + y(v).toFixed(1) + '" class="grid"/><text x="' + (Lm - 6) + '" y="' + (y(v) + 3.5).toFixed(1) + '" class="tick" text-anchor="end">$' + num(v, 0) + '</text>';
+  for (let yr = Math.ceil(i0 / 12); yr * 12 <= i1; yr += (i1 - i0 > 240 ? 4 : i1 - i0 > 120 ? 2 : 1)) s += '<line x1="' + x(yr * 12).toFixed(1) + '" x2="' + x(yr * 12).toFixed(1) + '" y1="' + T + '" y2="' + (H - B) + '" class="grid"/><text x="' + x(yr * 12).toFixed(1) + '" y="' + (H - B + 16) + '" class="tick" text-anchor="middle">' + yr + '</text>';
+  s += '<line x1="' + Lm + '" x2="' + (W - R) + '" y1="' + y(0) + '" y2="' + y(0) + '" class="zero"/>';
+  /* estimated vs actual segments */
+  const est = r => r && r.estimated > 0 && !(r.actual > 0);
+  let estD = '', actD = '', estA = '';
+  for (let k = 1; k < ptsL.length; k++) {
+    const a = ptsL[k - 1], b = ptsL[k], seg = 'M' + x(a[0]).toFixed(1) + ' ' + y(a[1]).toFixed(1) + 'L' + x(b[0]).toFixed(1) + ' ' + y(b[1]).toFixed(1);
+    if (est(b[2])) { estD += seg; estA += 'M' + x(a[0]).toFixed(1) + ' ' + y(0) + 'L' + x(a[0]).toFixed(1) + ' ' + y(a[1]).toFixed(1) + 'L' + x(b[0]).toFixed(1) + ' ' + y(b[1]).toFixed(1) + 'L' + x(b[0]).toFixed(1) + ' ' + y(0) + 'Z'; }
+    else actD += seg;
+  }
+  s += '<path d="' + estA + '" fill="url(#hatch)"/>';
+  s += '<path d="' + estD + '" class="ln" style="stroke:var(--info)"/>';
+  s += '<path d="' + actD + '" class="ln" style="stroke:var(--ok);stroke-width:2.6"/>';
+  if (ptsP.length) s += '<path d="M' + x(lastL[0]).toFixed(1) + ' ' + y(lastL[1]).toFixed(1) + ptsP.map(q => 'L' + x(q[0]).toFixed(1) + ' ' + y(q[1]).toFixed(1)).join('') + '" class="ln" style="stroke:var(--dim);stroke-dasharray:6 5"/>';
+  /* net cost */
+  s += '<line x1="' + Lm + '" x2="' + (W - R) + '" y1="' + y(p.net_cost).toFixed(1) + '" y2="' + y(p.net_cost).toFixed(1) + '" style="stroke:var(--act);stroke-dasharray:3 3"/><text x="' + (Lm + 6) + '" y="' + (y(p.net_cost) - 6).toFixed(1) + '" class="note" style="fill:var(--act)">net cost ' + usd(p.net_cost, 0) + '</text>';
+  /* estimated label */
+  const eRows = L_.filter(est);
+  if (eRows.length) { const a = idx(eRows[0].month), b = idx(eRows[eRows.length - 1].month), mid = (a + b) / 2; s += '<text x="' + x(mid).toFixed(1) + '" y="' + (y(0) - 8) + '" class="note" text-anchor="middle" style="fill:var(--info)">estimated</text>'; }
+  /* today marker */
+  s += '<circle cx="' + x(lastL[0]).toFixed(1) + '" cy="' + y(lastL[1]).toFixed(1) + '" r="4" style="fill:var(--ok)"/><text x="' + (x(lastL[0]) - 8).toFixed(1) + '" y="' + (y(lastL[1]) - 8).toFixed(1) + '" class="note" text-anchor="end" style="fill:var(--ok)">to date ' + usd(lastL[1], 0) + '</text>';
+  if (pbI != null && pbI <= i1) s += '<line x1="' + x(pbI).toFixed(1) + '" x2="' + x(pbI).toFixed(1) + '" y1="' + T + '" y2="' + (H - B) + '" style="stroke:var(--watch);stroke-dasharray:2 3"/><circle cx="' + x(pbI).toFixed(1) + '" cy="' + y(p.net_cost).toFixed(1) + '" r="5" style="fill:var(--watch)"/><text x="' + (x(pbI) - 8).toFixed(1) + '" y="' + (T + 12) + '" class="note" text-anchor="end" style="fill:var(--watch)">payback ' + mLabel(p.payback_month) + '</text>';
+  s += '</svg>';
+  return '<div class="scroll"><div style="min-width:640px">' + s + '</div></div>';
+}
+
+/* ---------- routing / state ---------- */
+function parseRoute() {
+  const m = location.hash.match(/^#\/(year|month|day)\/([\d-]+)$/);
+  if (m) return {t: m[1], id: m[2]};
+  const cur = String(new Date().getFullYear());
+  const y = YEARMAP[cur] ? +cur : (YEARS.length ? YEARS[YEARS.length - 1].year : +cur);
+  return {t: 'year', id: String(y), dflt: true};
+}
+let RT = 0;
+function render() {
+  const r = parseRoute(), tok = ++RT;
+  let html = '';
+  try {
+    if (r.t === 'year') html = yearView(+r.id);
+    else if (r.t === 'month') html = monthView(r.id);
+    else { dayView(r.id, tok); return; }
+  } catch (e) { html = '<div class="banner watch"><b>Render error:</b> ' + esc(e.message) + '</div>'; console.error(e); }
+  document.getElementById('view').innerHTML = html;
+  navBar(r);
+  window.scrollTo(0, 0);
+}
+function navBar(r) {
+  let crumbs = [['Solar Scorecard', '#/year/' + (parseRoute().t === 'year' ? r.id : (r.id.slice(0, 4)))]], prev = null, next = null;
+  const y = r.id.slice(0, 4);
+  crumbs = [['All years', '#/year/' + (YEARS.length ? YEARS[YEARS.length - 1].year : y)]];
+  if (r.t === 'year') {
+    crumbs.push([r.id, null]);
+    const i = YEARS.findIndex(q => q.year === +r.id);
+    if (i > 0) prev = ['#/year/' + YEARS[i - 1].year, String(YEARS[i - 1].year)];
+    if (i >= 0 && i < YEARS.length - 1) next = ['#/year/' + YEARS[i + 1].year, String(YEARS[i + 1].year)];
+  } else if (r.t === 'month') {
+    crumbs.push([y, '#/year/' + y], [mLabel(r.id), null]);
+    const i = MONTHS.findIndex(q => q.month === r.id);
+    if (i > 0) prev = ['#/month/' + MONTHS[i - 1].month, mLabel(MONTHS[i - 1].month)];
+    if (i >= 0 && i < MONTHS.length - 1) next = ['#/month/' + MONTHS[i + 1].month, mLabel(MONTHS[i + 1].month)];
+  } else {
+    crumbs.push([y, '#/year/' + y], [mLabel(r.id.slice(0, 7)), '#/month/' + r.id.slice(0, 7)], [dLabel(r.id), null]);
+    const lo = META.earliest || (DAYS[0] && DAYS[0].date), hi = DAYS.length ? DAYS[DAYS.length - 1].date : r.id;
+    if (!lo || r.id > lo) prev = ['#/day/' + addDays(r.id, -1), dLabel(addDays(r.id, -1))];
+    if (r.id < hi) next = ['#/day/' + addDays(r.id, 1), dLabel(addDays(r.id, 1))];
+  }
+  const cr = crumbs.map((c, i) => (i ? '<span class="sep">›</span>' : '') + (c[1] ? '<a href="' + c[1] + '">' + esc(c[0]) + '</a>' : '<b>' + esc(c[0]) + '</b>')).join('');
+  const ar = (d, a, t) => d ? '<a class="btn" href="' + d[0] + '" title="' + esc(d[1]) + '">' + (t === 'p' ? '‹ ' : '') + esc(d[1]) + (t === 'n' ? ' ›' : '') + '</a>' : '<span class="btn off">' + (t === 'p' ? '‹' : '›') + '</span>';
+  document.getElementById('nav').innerHTML = '<div class="crumb">' + cr + '</div><div class="arrows">' + ar(prev, 0, 'p') + ar(next, 0, 'n') + '</div>';
+}
+document.addEventListener('click', e => {
+  const g = e.target.closest && e.target.closest('[data-go]');
+  if (g) { location.hash = g.getAttribute('data-go'); }
+});
+window.addEventListener('hashchange', render);
+
+/* ---------- common sections ---------- */
+const balUp = b => [{v: b.pv_self, c: 'var(--ok)'}, {v: b.pv_batt, c: 'var(--ac)'}, {v: b.pv_export, c: 'var(--act)'}];
+const balDn = b => [{v: b.load_solar, c: 'var(--ok)'}, {v: b.load_batt, c: 'var(--ac)'}, {v: b.load_grid, c: 'var(--info)'}];
+const balLegend = lg('var(--ok)', 'PV used directly / load from solar') + (HB ? lg('var(--ac)', 'to / from battery') : '') + lg('var(--act)', 'PV exported') + lg('var(--info)', 'load from grid');
+
+function flagsFor(r) {
+  let f = '';
+  if (!r) return f;
+  if (r.partial) f += '<span class="flag f-watch" title="Partial day: ' + (r.completeness_pct != null ? r.completeness_pct + '% of samples' : 'incomplete') + '">PARTIAL</span>';
+  if (r.source === 'daily') f += '<span class="flag f-info" title="Daily-totals tier: EG4 purged the 5-minute data">DAILY</span>';
+  (r.codes || []).forEach(c => { f += '<span class="flag f-watch" title="' + esc((CODES.find(q => q.code === c) || {}).name || c) + '">' + esc(c) + '</span>'; });
+  return f;
+}
+function arraysLine(a) { return NA < 2 ? '' : NM.map((n, i) => '<span style="color:' + ACOL[i] + '">' + esc(SHORT[i]) + ' ' + num(a[i], 0) + '</span>').join(' · '); }
+const clipUsd = c => c && c.usd != null ? c.usd : null;
+
+function completeness(m) {
+  const bits = [];
+  if (m.missing_days && m.missing_days.length) bits.push('<span class="flag f-act" title="' + esc(m.missing_days.join(', ')) + '">' + m.missing_days.length + ' MISSING</span>');
+  if (m.partial_days && m.partial_days.length) bits.push('<span class="flag f-watch" title="' + esc(m.partial_days.join(', ')) + '">' + m.partial_days.length + ' PARTIAL</span>');
+  if (m.days_daily) bits.push('<span class="flag f-info">' + m.days_daily + ' DAILY</span>');
+  return bits.length ? bits.join('') : '<span class="flag f-ok">OK</span>';
+}
+
+/* expected vs actual: what the panels should have made in that day's real sunshine */
+const exName = i => EX.arrays[i] || 'Array ' + (i + 1);
+function exBox() {
+  const r = EX && EX.recent, hints = (EX.hints || []).map(t => '<div class="banner watch" style="margin-top:8px"><b>Worth a look.</b> ' + esc(t) + '</div>').join('');
+  if (!r) return '<div class="banner"><b>Not enough clear data yet</b> to compare the arrays.</div>';
+  const list = r.pct.map((p, i) => '<span style="color:' + ACOL[i] + '">' + esc(exName(i)) + ' ' + p + ' %</span>').join(' · ');
+  const bad = r.behind.map((b, i) => b ? exName(i) : null).filter(Boolean), when = dLabel(r.from) + ' to ' + dLabel(r.to);
+  if (r.pct.length < 2) return '<div class="banner"><b>Share of expected solar, ' + when + ': ' + list + '.</b> There is only one array, so there is nothing to compare it with. Watch the line chart for a drop.</div>' + hints;
+  return bad.length ? '<div class="banner watch"><b>' + esc(bad.join(' and ')) + ' is falling behind the other panels.</b> Share of expected solar, ' + when + ': ' + list + '. If this lasts, check that string\'s breaker, fuse and connectors.</div>' + hints
+    : '<div class="banner good"><b>All arrays are keeping up.</b> Share of expected solar, ' + when + ' (days without snow): ' + list + '</div>' + hints;
+}
+function exYear(Y) {
+  if (!EX) return sec('Expected vs actual solar', '<div class="banner"><b>Not set up.</b> Add your town or ZIP code and each array\'s direction and tilt in Settings to see what your panels should be making.</div>');
+  if (EX.learning) return sec('Expected vs actual solar', '<div class="banner"><b>Learning your panels.</b> ' + EX.learning.have + ' complete days so far; this needs at least ' + EX.learning.need + ' without snow.</div>');
+  const all = MONTHS.map(m => m.month);
+  const pts = EX.arrays.map((_n, i) => all.map((k, j) => { const x = MONMAP[k].expected; return [j, x && x.days >= 5 ? x.arrays_pct[i] : null]; }));
+  const xt = all.map((k, j) => [j, MON[+k.slice(5) - 1] + (k.slice(5) === '01' || j === 0 ? ' ' + k.slice(2, 4) : '')]).filter((x, j) => all.length <= 14 || j % 2 === 0);
+  const items = [];
+  for (let m = 1; m <= 12; m++) {
+    const k = Y + '-' + pad(m), x = MONMAP[k] && MONMAP[k].expected;
+    items.push({label: MON[m - 1], href: x ? '#/month/' + k : null, up: x ? [{v: x.could, c: 'var(--ok)'}, {v: x.snow_short, c: SNOW}] : [], ghost: x ? x.kwh : 0, top: x ? x.pct + '%' : null,
+      tip: x ? mLabel(k) + ' (' + x.days + ' days compared, ' + x.snow_days + ' with snow on the ground)\nExpected ' + num(x.kwh, 0) + ' kWh, actual ' + num(x.could, 0) + ' kWh' + (x.snow_short ? '\nShort on snow days: ' + num(x.snow_short, 0) + ' kWh' : '') + (x.snow_days && x.clear_pct != null ? '\nWithout snow days: ' + x.clear_pct + ' %' : '') + '\n' + x.arrays_pct.map((p, i) => exName(i) + ' ' + p + ' %').join(', ') : mLabel(k) + ': no data'});
+  }
+  const sp = (EX.spells || []).filter(s => s.from.slice(0, 4) <= String(Y) && s.to.slice(0, 4) >= String(Y));
+  const names = EX.arrays.map((n, i) => lg(ACOL[i], esc(n))).join('');
+  return sec('Expected vs actual solar', exBox() + '<div class="two" style="margin-top:14px">' +
+    card('Actual against expected, by month', lg('var(--ok)', 'actual') + lg(SNOW, 'short on snow days') + lg('var(--fg)', 'expected (white line)', 'line'), barChart({items, target: true, unit: 'kWh', H: 300, W: 560, aria: 'Expected and actual solar by month'}), 'Expected is worked out from the real sunshine each day. The number on top is actual as a share of expected. Actual includes the energy lost at the inverter limit, so clipping isn\'t blamed on the panels. Snow days count; the pale part is how far they fell short, from snow or anything else wrong at the time.') +
+    card('Share of expected by array, whole archive', names, lineChart({W: 560, H: 300, x0: 0, x1: Math.max(all.length - 0.6, 1), y0: 0, y1: 125, step: 25, unit: '% of expected', series: pts.map((p, i) => ({pts: p, c: ACOL[i]})), xt, hlines: [{v: 100, c: 'var(--dim)', t: 'as expected'}]}), '100 % is each array at its own normal, learned from your data. Arrays that don\'t face south dip in winter when the sun is low, and that is normal. Snow pulls every line down.' + (NA > 1 ? ' Look for one line dropping away from the others.' : '')) + '</div>' +
+    (sp.length ? '<div class="tbl" style="margin-top:14px"><table><thead><tr><th>Array that fell behind</th><th style="text-align:left">When</th><th>It made</th><th>The others made</th><th>Shortfall</th></tr></thead><tbody>' + sp.map(s => '<tr><td>' + esc(s.name) + (s.ongoing ? '<span class="flag f-watch">NOW</span>' : '') + '</td><td class="l">' + dFull(s.from) + ' to ' + (s.ongoing ? 'now' : dFull(s.to)) + (s.note ? '<div style="color:var(--dim);font-size:11.5px;margin-top:3px;white-space:normal">' + esc(s.note) + '</div>' : '') + '</td><td>' + s.pct + ' % of expected</td><td>' + s.others_pct + ' %</td><td>' + num(s.short_kwh, 0) + ' kWh</td></tr>').join('') + '</tbody></table></div><p style="color:var(--faint);font-size:11.5px;margin:6px 2px 0">Dates can be a few days out. The shortfall leaves out snow days. On the system this was tested with, it always caught a faked loss of half, and a loss of a third in 5 of 6 tests. Smaller or slower losses, such as dirt, show in the line chart.</p>' : ''));
+}
+function exMonth(k, nd) {
+  const m = MONMAP[k], x = m && m.expected;
+  if (!EX || EX.learning || !x) return '';
+  const items = [];
+  for (let d = 1; d <= nd; d++) {
+    const ds = k + '-' + pad(d), r = DAYMAP[ds], e = r && r.expected;
+    items.push({label: String(d), href: r ? '#/day/' + ds : null, up: e ? e.could_arrays.map((v, i) => ({v, c: ACOL[i]})) : [], ghost: e ? e.kwh : 0, top: e ? (e.snow ? 'snow' : e.pct == null ? '' : e.pct + '%') : null,
+      tip: e ? dFull(ds) + '\nExpected ' + num(e.kwh, 1) + ' kWh, actual ' + num(e.could, 1) + ' kWh' + (e.snow ? '\nSnow on the ground: panels may be covered' : '') + '\n' + e.arrays.map((v, i) => exName(i) + ' ' + num(e.could_arrays[i], 1) + ' of ' + num(v, 1)).join(', ') : dFull(ds) + ': no data'});
+  }
+  return sec('Expected vs actual solar', card('Actual against expected, by day', EX.arrays.map((n, i) => lg(ACOL[i], esc(n))).join('') + lg('var(--fg)', 'expected (white line)', 'line'), barChart({items, target: true, unit: 'kWh', H: 300, aria: 'Expected and actual solar by day'}),
+    'This month made <b>' + x.pct + ' %</b> of expected over ' + x.days + ' days' + (x.snow_days ? ', ' + x.snow_days + ' of them with snow on the ground' + (x.clear_pct != null ? ' (' + x.clear_pct + ' % without those)' : '') : '') + ': ' + x.arrays_pct.map((p, i) => esc(exName(i)) + ' ' + p + ' %').join(' · ') + '. Single days normally land between ' + EX.day_range_pct[0] + ' and ' + EX.day_range_pct[1] + ' %, because the sunshine figures are not exact.'));
+}
+
+/* faults and warnings in a year ('2026') or month ('2026-12') */
+function codesIn(ok) {
+  return CODES.map(c => ({c, days: c.days.filter(d => ok(d.date)), pat: c.pattern_days.filter(ok)})).filter(x => x.days.length);
+}
+function codesTable(list) {
+  const rows = list.map(x => {
+    const mins = sum(x.days.map(d => d.minutes)), shown = x.days.slice(-12);
+    const st = x.c.kind === 'fault' ? '<span class="flag f-act">FAULT</span>' : '';
+    const pat = x.pat.length ? '<span class="flag f-watch">' + (x.c.pattern_now && x.pat[x.pat.length - 1] === x.c.pattern_days[x.c.pattern_days.length - 1] ? 'PATTERN NOW' : 'PATTERN') + '</span>' : '';
+    return '<tr><td class="l">' + esc(x.c.code) + st + pat + '</td><td class="l" style="white-space:normal;min-width:260px" title="' + esc(x.c.meaning) + '">' + esc(x.c.name) + '</td><td>' + x.days.length + '</td><td>' + (mins >= 60 ? num(mins / 60, 1) + ' h' : num(mins, 0) + ' min') + '</td><td class="l" style="white-space:normal;min-width:300px">' +
+      (x.days.length > shown.length ? '… ' : '') + shown.map(d => '<a href="#/day/' + d.date + '" title="' + esc(d.count + 'x from ' + d.first + ', ' + d.minutes + ' min' + (d.own ? '' : ', explained by a grid event')) + '">' + dLabel(d.date) + '</a>' + (d.own ? '' : '*')).join(' · ') + '</td></tr>';
+  }).join('');
+  return '<div class="tbl"><table><thead><tr><th>Code</th><th style="text-align:left">What it is</th><th>Days</th><th>Total time</th><th style="text-align:left">When</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+}
+/* The newest year shows its last 30 days first (even across New Year) and folds the rest; other pages show it all */
+function codesSection(prefix) {
+  const last = DAYS.length ? DAYS[DAYS.length - 1].date : '', split = prefix.length === 4 && last.startsWith(prefix);
+  const inYear = d => d.startsWith(prefix), none = t => '<div class="banner good"><b>None' + t + '.</b> The inverter logged no fault or warning codes on the days with 5-minute detail.</div>';
+  const note = '<p style="color:var(--faint);font-size:11.5px;margin:6px 2px 0">From the 5-minute log, so a warning shorter than that can be missed. Pattern = came up on 3 or more days within 30. * = happened with a grid event, so it does not count towards a pattern. Click a date for that day.</p>';
+  if (!split) { const all = codesIn(inYear); return sec('Faults and warnings', all.length ? codesTable(all) + note : none('')); }
+  const cut = new Date(Date.parse(last + 'T00:00:00Z') - 29 * 864e5).toISOString().slice(0, 10);
+  const recent = codesIn(d => d >= cut), older = codesIn(d => inYear(d) && d < cut);
+  return sec('Faults and warnings', '<div style="margin:0 2px 8px;color:var(--dim)">Last 30 days</div>' + (recent.length ? codesTable(recent) : none(' in the last 30 days')) +
+    (older.length ? '<details style="margin-top:12px"><summary style="cursor:pointer;color:var(--dim);margin:0 2px 8px">Older in ' + prefix + ': ' + older.length + ' code' + (older.length === 1 ? '' : 's') + ', last on ' + dLabel(older.map(x => x.days[x.days.length - 1].date).sort().pop()) + '</summary>' + codesTable(older) + '</details>' : '') + (recent.length || older.length ? note : ''));
+}
+
+/* ---------- YEAR VIEW ---------- */
+function returnBadge() {
+  const L = hasPB && PB.lines ? PB.lines.solar : null, cd = PB.cd_rate;
+  if (!L || L.irr_pct == null) return '';
+  const apy = cd && cd.apy != null ? cd.apy * 100 : null;
+  const c = L.irr_pct < 0 ? 'var(--act)' : (apy != null && L.irr_pct >= apy ? 'var(--ok)' : 'var(--watch)');
+  const tip = apy != null ? 'Solar lifetime return (IRR) vs a CD at ' + apy.toFixed(2) + '% (as of ' + cd.as_of + ': ' + (cd.source || '') + '). Plain IRR, no tax benefit added.' : 'Solar lifetime return (IRR). No CD rate set.';
+  const stale = cd && cd.as_of && (Date.now() - new Date(cd.as_of + 'T00:00').getTime()) > 90 * 864e5;
+  return '<div class="ybadge" style="--bc:' + c + '" title="' + esc(tip) + '"><div class="k">Yearly return</div><div class="v">' + num(L.irr_pct, 1) + '%</div><div class="s">solar' + (apy != null ? ' · vs CD ' + apy.toFixed(2) + '%' : '') + '</div>' + (stale ? '<div class="stale">CD rate is old: update it in Settings</div>' : '') + '</div>';
+}
+function yearView(Y) {
+  const yr = YEARMAP[Y];
+  if (!DAYS.length) return '<div class="banner watch"><b>No solar data yet.</b> Click the Solar Scorecard icon to download it. If this stays empty, open Settings and check the EG4 login and the inverter you picked.</div>';
+  if (!yr) return '<div class="banner watch"><b>No data for ' + Y + '.</b> The archive covers ' + (YEARS.map(q => q.year).join(', ') || 'nothing yet') + '.</div>';
+  const s = yr.savings, prev = YEARMAP[Y - 1];
+  const W = hasPB ? ((PB.lines && PB.lines.whole) || PB) : null;
+  const life = hasPB ? W.cum_to_date : null;
+  const payTxt = hasPB ? usd(life, 0) + ' lifetime · solar payback ' + num(PB.pct_recovered, 1) + ' % recovered' + (PB.payback_month ? ', projected ' + mLabel(PB.payback_month) : '') : 'add the system cost in Settings to see payback';
+  let h = verdictBox('', 'Verdict', 'Saved ' + usd(s.total, 0) + ' in ' + Y + (Y === new Date().getFullYear() ? ' so far' : '') + ' · ' + esc(payTxt),
+    'PV harvested <b>' + num(yr.pv, 0) + ' kWh</b> over <b>' + yr.days + '</b> days of data (' + yr.days_5min + ' at 5-minute detail' + (yr.days_daily ? ', ' + yr.days_daily + ' daily-totals' : '') + '). The house was <b>' + pct(yr.self_suff_pct) + '</b> self-sufficient and used <b>' + pct(yr.self_cons_pct) + '</b> of its own solar; the rest was exported.' +
+    (hasPB && PB.early ? ' ' + EARLY : ''),
+    [['ok', usd(s.total, 0) + ' saved ' + Y], ['info', yr.days + ' days with data'],
+     ...(yr.clip ? [['watch', num(yr.clip.lost_kwh, 0) + ' kWh clipped']] : []),
+     (yr.partial_days && yr.partial_days.length) ? ['watch', yr.partial_days.length + ' partial day(s)'] : ['ok', 'no partial days'],
+     hasPB && PB.cum_estimated ? ['info', usd(PB.cum_estimated, 0) + ' of lifetime is estimated'] : ['ok', 'lifetime is all measured']], returnBadge());
+  /* tiles */
+  const best = yr.best_month, worst = yr.worst_month;
+  let t = '';
+  t += stat('Saved ' + Y, usd(s.total, 0), '', 'rate ' + usd(s.tariff, 0) + ' · self-use ' + usd(s.self, 0) + ' · export ' + usd(s.export, 0));
+  t += hasPB ? stat('Saved lifetime', usd(life, 0), '', '<span style="color:var(--ok)">actual ' + usd(W.cum_actual, 0) + '</span> · <span style="color:var(--info)">estimated ' + usd(W.cum_estimated, 0) + '</span>')
+             : stat('Saved lifetime', usd(LIFE, 0), '', 'all measured');
+  t += hasPB ? stat('Solar payback', num(PB.pct_recovered, 1), '%', PB.payback_month ? 'projected ' + mLabel(PB.payback_month) + ' · ' + num(PB.simple_payback_years, 1) + ' yr simple' : PB.early ? 'date after ' + PB.early.need + ' days of data' : 'no payback inside the horizon', 'watch') : stat('Payback', '—', '', 'add the cost in Settings');
+  t += stat('PV harvest', num(yr.pv, 0), 'kWh', 'peak day ' + (yr.best_day ? '<a href="#/day/' + yr.best_day.date + '">' + dLabel(yr.best_day.date) + '</a> ' + num(yr.best_day.pv, 0) + ' kWh' : '—'));
+  if (NA > 1) NM.forEach((n, i) => { t += stat(esc(n) + ' · MPPT' + (i + 1), num(yr.arrays[i], 0), 'kWh', num(yr.arrays[i] / yr.pv * 100, 0) + ' % of PV', '', ACOL[i]); });
+  t += stat2('Self-sufficiency | self-consumption', num(yr.self_suff_pct, 1), '% sufficient', num(yr.self_cons_pct, 1), '% consumed', 'import ' + num(yr.import, 0) + ' kWh · export ' + num(yr.export, 0) + ' kWh');
+  if (HB) t += stat('Battery cycles', num(yr.cycles, 1), '', 'round trip ' + pct(yr.rte_pct) + ' · ' + num(yr.discharge, 0) + ' kWh out');
+  if (yr.clip) t += stat('Clipped', num(yr.clip.lost_kwh, 0), 'kWh', usd(yr.clip.usd) + ' lost at the inverter limit', 'watch');
+  t += stat('Best month', best ? mLabel(best.month).slice(0, 3) : '—', '', best ? '<a href="#/month/' + best.month + '">' + usd(best.savings, 0) + ' saved</a> · ' + num(best.pv, 0) + ' kWh' : '');
+  t += stat('Worst month', worst ? mLabel(worst.month).slice(0, 3) : '—', '', worst ? '<a href="#/month/' + worst.month + '">' + usd(worst.savings, 0) + ' saved</a> · ' + num(worst.pv, 0) + ' kWh' : '');
+  h += '<section class="stats">' + t + '</section>';
+
+  /* monthly charts */
+  const months12 = [];
+  for (let m = 1; m <= 12; m++) months12.push(Y + '-' + pad(m));
+  const balItems = months12.map(k => { const m = MONMAP[k]; return {label: MON[+k.slice(5) - 1], href: m ? '#/month/' + k : null, up: m ? balUp(m.balance) : [], down: m ? balDn(m.balance) : [], top: m ? num(m.pv, 0) : null,
+    tip: m ? mLabel(k) + '\nPV ' + num(m.pv, 0) + ' kWh: self ' + num(m.balance.pv_self, 0) + ', to battery ' + num(m.balance.pv_batt, 0) + ', export ' + num(m.balance.pv_export, 0) + '\nLoad ' + num(m.load, 0) + ' kWh: solar ' + num(m.balance.load_solar, 0) + ', battery ' + num(m.balance.load_batt, 0) + ', grid ' + num(m.balance.load_grid, 0) : mLabel(k) + ': no data'}; });
+  h += sec('Energy balance by month', card('PV above the axis, load below', balLegend,
+    barChart({items: balItems, unit: 'kWh', upLabel: 'PV', downLabel: 'LOAD', H: 360, aria: 'Monthly energy balance'}),
+    'Click a month bar for its daily view. Load below the axis never exceeds what the house used; PV above includes what was exported.'));
+  /* panel strings: kWh per month (stacked) + each string's share of PV across the whole archive */
+  const strLegend = NM.map((n, i) => lg(ACOL[i], esc(n) + ' · MPPT' + (i + 1))).join('');
+  const strItems = months12.map(k => {
+    const m = MONMAP[k], a = m ? m.arrays : [], t = sum(a) || 1, pm = MONMAP[(Y - 1) + k.slice(4)];
+    const share = x => num(x / t * 100, 0) + ' %';
+    return {label: MON[+k.slice(5) - 1], href: m ? '#/month/' + k : null, up: a.map((v, i) => ({v, c: ACOL[i]})),
+      ghost: pm ? sum(pm.arrays) : 0, top: m ? num(sum(a), 0) : null,
+      tip: m ? mLabel(k) + a.map((v, i) => '\n' + NM[i] + ' ' + num(v, 0) + ' kWh (' + share(v) + ')').join('') : mLabel(k) + ': no data'};
+  });
+  const allM = MONTHS.filter(m => sum(m.arrays) > 0).map(m => m.month).sort();
+  const shPts = NM.map((_n, i) => allM.map((k, j) => { const a = MONMAP[k].arrays; return [j, (a[i] || 0) / sum(a) * 100]; }));
+  const shXt = allM.map((k, j) => [j, MON[+k.slice(5) - 1] + (k.slice(5) === '01' || j === 0 ? ' ' + k.slice(2, 4) : '')]).filter((x, j) => allM.length <= 14 || j % 2 === 0);
+  if (NA > 1) h += sec('Panel strings', '<div class="two">' +
+    card('kWh by string, by month', strLegend + (strItems.some(i => i.ghost > 0) ? '<span class="sq" style="--c:var(--faint)">same month last year</span>' : ''),
+      barChart({items: strItems, unit: 'kWh', H: 300, W: 560, aria: 'Monthly PV by string'}),
+      'Hover a bar for each string\'s kWh and share. Click for the month.') +
+    card('Share of PV by string, whole archive', strLegend,
+      lineChart({W: 560, H: 300, x0: 0, x1: Math.max(allM.length - 0.6, 1), y0: 0, y1: 100, step: 20, unit: '% of PV', series: shPts.map((p, i) => ({pts: p, c: ACOL[i]})), xt: shXt}),
+      'South-facing panels take a bigger share in winter (low sun) and the others catch up in summer; that swing is normal. A problem shows as one string falling below its share for the same month last year.') +
+    '</div>');
+  h += exYear(Y);
+  const savItems = months12.map(k => {
+    const m = MONMAP[k], pm = MONMAP[(Y - 1) + k.slice(4)], sv = m && m.savings, parts = sv ? [{v: sv.tariff, c: 'var(--info)'}, {v: sv.self, c: 'var(--ok)'}, {v: sv.export, c: 'var(--act)'}] : [];
+    return {label: MON[+k.slice(5) - 1], href: m ? '#/month/' + k : null, up: parts.map(p => ({v: Math.max(p.v, 0), c: p.c})), down: parts.map(p => ({v: Math.max(-p.v, 0), c: p.c})),
+      ghost: pm ? pm.savings.total : 0, top: sv ? usd(sv.total, 0) : null,
+      tip: sv ? mLabel(k) + ': ' + usd(sv.total) + '\nrate effect ' + usd(sv.tariff) + ', self-use ' + usd(sv.self) + ', export credit ' + usd(sv.export) + (pm ? '\n' + mLabel(pm.month) + ': ' + usd(pm.savings.total) : '') : mLabel(k) + ': no data'};
+  });
+  const anyGhost = savItems.some(i => i.ghost > 0);
+  h += sec('Dollars saved by month', card('Rate effect + self-use + export credit = total saved', lg('var(--info)', 'rate effect (cheaper tariff, below zero when the solar rate costs more)') + lg('var(--act)', 'export credit') + lg('var(--ok)', 'self-use') + (anyGhost ? '<span class="sq" style="--c:var(--faint)">same month last year</span>' : ''),
+    barChart({items: savItems, unit: 'USD', H: 330, aria: 'Monthly savings'}),
+    'Bars stack to the total printed above each one. Fixed service charges are inside the rate effect.'));
+
+  /* payback */
+  if (hasPB) {
+    const a = PB.assumptions || {};
+    const lines = PB.lines || {solar: PB};
+    const titles = {solar: 'Solar: cumulative savings vs net cost (headline)', battery: 'Battery: backup + small bill savings', whole: 'Whole system (reference)'};
+    let cards = '';
+    if (PB.early) cards += '<div class="banner" style="margin:0 0 14px"><b>Too early for a payback date.</b> ' + EARLY + '</div>';
+    ['solar', 'battery', 'whole'].forEach(k => {
+      const L = lines[k];
+      if (!L) return;
+      const kv = '<div class="kv"><div><span>Recovered</span><b>' + usd(L.cum_to_date, 0) + ' · ' + num(L.pct_recovered, 1) + ' %</b></div><div><span>Net cost</span><b>' + usd(L.net_cost, 0) + '</b></div>' + (PB.early ? '' : '<div><span>Run-rate saving</span><b>' + usd(L.annual_savings, 0) + ' / yr</b></div><div><span>Simple payback</span><b>' + num(L.simple_payback_years, 1) + ' yr</b></div><div><span>Payback month</span><b>' + (L.payback_month ? mLabel(L.payback_month) : 'not by ' + mLabel(L.horizon_end.slice(0, 7))) + '</b></div><div><span>NPV @ ' + num(a.discount_rate_pct, 0) + ' %</span><b>' + usd(L.npv, 0) + '</b></div>' +
+        '<div><span>Yearly return · simple</span><b>' + pct(L.simple_return_pct) + '</b></div><div><span>Yearly return · lifetime (IRR)</span><b>' + (L.irr_pct == null ? '—' : num(L.irr_pct, 1) + ' %') + '</b></div><div><span>Tax-equivalent</span><b>' + (L.tax_equiv_pct == null ? '—' : num(L.tax_equiv_pct, 1) + ' %') + '</b></div>') + '</div>' +
+        (L.tax_equiv_pct != null ? '<p style="margin:0 2px 6px;color:var(--dim);font-size:12px">Savings are not taxed: roughly a taxable return of ' + num(L.tax_equiv_pct, 1) + ' % (at a ' + num((a.tax_equiv_rate || 0.25) * 100, 0) + ' % tax rate). Excludes inverter replacement, home value and backup value.</p>' : '');
+      let note = L.note ? '<p>' + esc(L.note) + '</p>' : '';
+      if (k === 'battery' && !PB.early && !L.payback_month) note += '<p>Not expected to pay back within ' + a.battery_life_years + ' years on bill savings alone; its main value is backup through outages.</p>';
+      if (!PB.early && k === (lines.whole ? 'whole' : 'solar')) note += '<p>Projection: rates +' + a.rate_escalation_pct + ' %/yr, fixed premium +' + a.fixed_premium_escalation_pct + ' %/yr, PV degradation ' + a.pv_degradation_pct + ' %/yr, battery ' + a.battery_degradation_pct + ' %/yr (no battery value after ' + a.battery_life_years + ' yr), ' + a.horizon_years + '-year horizon.' + (a.inverter_included ? '' : ' Inverter replacement is not included.') + (L.not_counted_days ? ' ' + L.not_counted_days + ' days since the start have no data and are not counted.' : '') + '</p>';
+      const legend = lg('var(--ok)', 'actual', '') + (L.cum_estimated ? lg('var(--info)', 'estimated', 'hatch') : '') + (PB.early ? '' : lg('var(--dim)', 'projection', 'dash')) + lg('var(--act)', 'net cost', 'dash');
+      cards += '<div style="margin-bottom:22px">' + card(titles[k], legend, kv + paybackChart(L), note) + '</div>';
+    });
+    h += sec('Payback', cards);
+  } else h += sec('Payback', '<div class="banner">' + esc(PB.missing) + '</div>');
+
+  h += codesSection(String(Y));
+  h += sec('Calendar', calendarHeat(Y));
+
+  /* table */
+  const arrTd = a => NA < 2 ? '' : NM.map((_n, i) => '<td>' + num(a[i], 0) + '</td>').join('');
+  let rows = '';
+  months12.forEach(k => {
+    const m = MONMAP[k];
+    if (!m) { rows += '<tr class="none"><td>' + mLabel(k) + '</td><td colspan="18" class="l">no data</td></tr>'; return; }
+    const sv = m.savings, c = m.clip;
+    rows += '<tr class="go" data-go="#/month/' + k + '"><td>' + mLabel(k) + '</td><td>' + num(m.pv, 0) + '</td>' + arrTd(m.arrays) + '<td>' + num(m.load, 0) + '</td><td>' + num(m.import, 0) + '</td><td>' + num(m.export, 0) + '</td><td>' + num(m.self_suff_pct, 1) + '</td><td>' + num(m.self_cons_pct, 1) + '</td><td>' + num(m.cycles, 1) + '</td><td>' + usd(sv.total) + '</td><td>' + usd(sv.bill_base) + '</td><td>' + usd(sv.bill_actual) + '</td><td>' + usd(sv.energy_cost) + '</td><td>' + (c ? num(c.lost_kwh, 0) : '—') + '</td><td>' + num(m.balance.residual, 0) + '</td><td>' + completeness(m) + '</td></tr>';
+  });
+  const bal = yr.balance || {}, c = yr.clip;
+  rows += '<tr class="tot"><td>' + Y + '</td><td>' + num(yr.pv, 0) + '</td>' + arrTd(yr.arrays) + '<td>' + num(yr.load, 0) + '</td><td>' + num(yr.import, 0) + '</td><td>' + num(yr.export, 0) + '</td><td>' + num(yr.self_suff_pct, 1) + '</td><td>' + num(yr.self_cons_pct, 1) + '</td><td>' + num(yr.cycles, 1) + '</td><td>' + usd(s.total) + '</td><td>' + usd(s.bill_base) + '</td><td>' + usd(s.bill_actual) + '</td><td>' + usd(s.energy_cost) + '</td><td>' + (c ? num(c.lost_kwh, 0) : '—') + '</td><td>' + num(bal.residual, 0) + '</td><td></td></tr>';
+  h += sec('Month by month', '<div class="tbl"><table style="min-width:1250px"><thead><tr><th>Month</th><th>PV kWh</th>' + (NA < 2 ? '' : NM.map((n, i) => '<th style="color:' + ACOL[i] + '">' + esc(n) + '</th>').join('')) + '<th>Load</th><th>Import</th><th>Export</th><th>Self-suff %</th><th>Self-cons %</th><th>Cycles</th><th>$ saved</th><th>Bill, no solar</th><th>Bill, solar</th><th>Energy cost</th><th>Clipped kWh</th><th>Residual kWh</th><th>Data</th></tr></thead><tbody>' + rows + '</tbody></table></div><p style="color:var(--faint);font-size:11.5px;margin:6px 2px 0">Residual = PV energy not matched on the load side (conversion and metering losses). Negative bill = net credit. Click a row for the daily view.</p>');
+
+  /* year vs previous */
+  if (prev) {
+    const rowsY = [['PV kWh', yr.pv, prev.pv, 0], ['Load kWh', yr.load, prev.load, 0], ['Import kWh', yr.import, prev.import, 0], ['Export kWh', yr.export, prev.export, 0], ['Self-sufficiency %', yr.self_suff_pct, prev.self_suff_pct, 1], ['Self-consumption %', yr.self_cons_pct, prev.self_cons_pct, 1], ...(HB ? [['Battery cycles', yr.cycles, prev.cycles, 1]] : []), ['$ saved', yr.savings.total, prev.savings.total, 0, 1]];
+    h += sec('Year vs ' + (Y - 1), '<div class="tbl"><table style="min-width:520px"><thead><tr><th></th><th>' + Y + '</th><th>' + (Y - 1) + '</th><th>Change</th></tr></thead><tbody>' + rowsY.map(r => '<tr><td>' + r[0] + '</td><td>' + (r[4] ? usd(r[1], 0) : num(r[1], r[3])) + '</td><td>' + (r[4] ? usd(r[2], 0) : num(r[2], r[3])) + '</td><td>' + (r[2] && prev.days >= yr.days * .5 ? (r[1] >= r[2] ? '+' : '−') + num(Math.abs((r[1] - r[2]) / r[2] * 100), 1) + ' %' : '—') + '</td></tr>').join('') + '</tbody></table></div><p style="color:var(--faint);font-size:11.5px;margin:6px 2px 0">' + yr.days + ' days of data in ' + Y + ' vs ' + prev.days + ' in ' + (Y - 1) + ': compare per-day figures with care.</p>');
+  } else h += '<div class="banner">No ' + (Y - 1) + ' data in the archive yet, so there is no year-over-year comparison.</div>';
+  return h;
+}
+
+/* ---------- MONTH VIEW ---------- */
+function monthView(k) {
+  const m = MONMAP[k];
+  if (!m) return '<div class="banner watch"><b>No data for ' + esc(mLabel(k)) + '.</b> Pick a month from the <a href="#/year/' + k.slice(0, 4) + '">year view</a>.</div>';
+  const y = +k.slice(0, 4), mi = +k.slice(5, 7), nd = dim(y, mi);
+  const s = m.savings, c = m.clip;
+  const pm = MONMAP[mi === 1 ? (y - 1) + '-12' : y + '-' + pad(mi - 1)], ly = MONMAP[(y - 1) + '-' + pad(mi)];
+  let h = verdictBox('', 'Verdict', 'Saved ' + usd(s.total) + ' in ' + mLabel(k) + ' · ' + num(m.pv, 0) + ' kWh of sun · ' + pct(m.self_suff_pct) + ' self-supplied',
+    'Without solar the electric bill would have been <b>' + usd(s.bill_base) + '</b>; with solar it came to <b>' + usd(s.bill_actual) + '</b>' + (s.bill_actual < 0 ? ' (a net credit)' : '') + '. ' + (s.assumed_days ? 'Rates for ' + s.assumed_days + ' day(s) are assumed. ' : '') + 'Best day <a href="#/day/' + m.best_day.date + '">' + dLabel(m.best_day.date) + '</a> at ' + num(m.best_day.pv, 0) + ' kWh, worst <a href="#/day/' + m.worst_day.date + '">' + dLabel(m.worst_day.date) + '</a> at ' + num(m.worst_day.pv, 0) + ' kWh.',
+    [['ok', usd(s.total) + ' saved'], ...(c ? [['watch', num(c.lost_kwh, 0) + ' kWh clipped']] : []), ...(!HB ? [] : [m.nights_at_reserve ? ['act', m.nights_at_reserve + ' night(s) at reserve'] : ['ok', 'no nights at reserve']]),
+     (m.missing_days && m.missing_days.length) ? ['act', m.missing_days.length + ' missing day(s)'] : ['ok', 'no missing days'], (m.partial_days && m.partial_days.length) ? ['watch', m.partial_days.length + ' partial day(s)'] : ['ok', 'no partial days'], m.days_daily ? ['info', m.days_daily + ' daily-tier day(s)'] : ['ok', 'all days at 5-minute detail']]);
+  let t = '';
+  t += stat('Saved', usd(s.total), '', 'rate ' + usd(s.tariff) + ' · self-use ' + usd(s.self) + ' · export ' + usd(s.export));
+  t += stat('Bill, no solar vs solar', usd(s.bill_base, 0) + ' <small>→</small> ' + usd(s.bill_actual, 0), '', 'energy-only cost ' + usd(s.energy_cost, 0));
+  t += stat('PV harvest', num(m.pv, 0), 'kWh', arraysLine(m.arrays));
+  t += stat2('Self-suff | self-cons', num(m.self_suff_pct, 1), '%', num(m.self_cons_pct, 1), '%', 'import ' + num(m.import, 0) + ' · export ' + num(m.export, 0) + ' kWh');
+  if (HB) t += stat('Battery cycles', num(m.cycles, 1), '', 'round trip ' + pct(m.rte_pct));
+  if (HB) t += stat('Lowest SOC', m.soc_min ? num(m.soc_min.soc, 0) : '—', '%', m.soc_min ? '<a href="#/day/' + m.soc_min.date + '">' + dLabel(m.soc_min.date) + '</a> at ' + esc(m.soc_min.time) : '', m.soc_min && m.soc_min.soc <= 25 ? 'watch' : '');
+  if (HB) t += stat('Nights at reserve', String(m.nights_at_reserve || 0), '', 'of ' + m.days_5min + ' nights with detail', m.nights_at_reserve ? 'watch' : 'ok');
+  t += stat('House load', num(m.load, 0), 'kWh', num(m.load / m.days, 1) + ' kWh / day');
+  h += '<section class="stats">' + t + '</section>';
+  /* daily balance */
+  const items = [];
+  for (let d = 1; d <= nd; d++) {
+    const ds = k + '-' + pad(d), r = DAYMAP[ds], b = r && r.balance;
+    items.push({label: String(d), href: r ? '#/day/' + ds : null, up: b ? balUp(b) : (r ? [{v: r.pv, c: 'var(--faint)'}] : []), down: b ? balDn(b) : (r ? [{v: r.load, c: 'var(--faint)'}] : []), top: r ? num(r.pv, 0) : null,
+      tip: r ? dFull(ds) + '\nPV ' + num(r.pv, 1) + ' kWh, load ' + num(r.load, 1) + ' kWh, saved ' + usd(r.savings && r.savings.total) + (r.partial ? '\n(partial day)' : '') : dFull(ds) + ': no data'});
+  }
+  h += sec('Daily energy balance', card('PV above, load below', balLegend, barChart({items, unit: 'kWh', H: 360, every: 1, aria: 'Daily energy balance'}), 'Click a bar for that day. Grey bars are daily-totals days without a flow split.'));
+  h += exMonth(k, nd);
+  h += sec('Solar by time of day', todHeat(k));
+  if (codesIn(d => d.startsWith(k)).length) h += codesSection(k);
+  /* day table */
+  let rows = '';
+  for (let d = 1; d <= nd; d++) {
+    const ds = k + '-' + pad(d), r = DAYMAP[ds];
+    if (!r) { rows += '<tr class="none"><td>' + dLabel(ds) + '</td><td colspan="9" class="l">' + (ds > (META.complete_through || '') ? 'no data' : 'missing') + '</td></tr>'; continue; }
+    rows += '<tr class="go" data-go="#/day/' + ds + '"><td class="l">' + dLabel(ds) + flagsFor(r) + '</td><td>' + num(r.pv, 1) + '</td><td>' + num(r.load, 1) + '</td><td>' + num(r.import, 1) + '</td><td>' + num(r.export, 1) + '</td><td>' + num(r.self_suff_pct, 1) + '</td><td>' + usd(r.savings && r.savings.total) + '</td><td' + (r.clip && r.clip.lost_kwh > 5 ? ' class="warn"' : '') + '>' + (r.clip ? num(r.clip.lost_kwh, 1) : '—') + '</td>' + (HB ? '<td>' + num(r.soc_min, 0) + (r.at_reserve ? '<span class="flag f-act">RESERVE</span>' : '') + '</td>' : '') + '<td>' + (r.peak_kw != null ? num(r.peak_kw, 1) : '—') + '</td></tr>';
+  }
+  rows += '<tr class="tot"><td>Month</td><td>' + num(m.pv, 1) + '</td><td>' + num(m.load, 1) + '</td><td>' + num(m.import, 1) + '</td><td>' + num(m.export, 1) + '</td><td>' + num(m.self_suff_pct, 1) + '</td><td>' + usd(s.total) + '</td><td>' + (c ? num(c.lost_kwh, 1) : '—') + '</td>' + (HB ? '<td>' + (m.soc_min ? num(m.soc_min.soc, 0) : '') + '</td>' : '') + '<td></td></tr>';
+  h += sec('Day by day', '<div class="tbl"><table><thead><tr><th>Day</th><th>PV kWh</th><th>Load</th><th>Import</th><th>Export</th><th>Self-suff %</th><th>$ saved</th><th>Clipped kWh</th>' + (HB ? '<th>SOC min %</th>' : '') + '<th>Peak kW</th></tr></thead><tbody>' + rows + '</tbody></table></div>');
+  if (c) {
+    const clipCard = '<div class="kv"><div><span>Time at the limit</span><b>' + hmm(c.minutes) + '</b></div><div><span>Energy lost</span><b>' + num(c.lost_kwh, 1) + ' kWh</b></div><div><span>Value lost (export credit)</span><b>' + usd(c.usd) + '</b></div><div><span>Days at the limit</span><b>' + c.days_at_ceiling + ' of ' + m.days_5min + '</b></div><div><span>Worst day</span><b>' + (c.worst_day ? '<a href="#/day/' + c.worst_day.date + '">' + dLabel(c.worst_day.date) + '</a> ' + num(c.worst_day.lost_kwh, 1) + ' kWh, ' + c.worst_day.minutes + ' min' : '—') + '</b></div><div><span>Low-confidence days</span><b>' + c.uncertain_days + '</b></div></div>';
+    h += sec('Clipping', card('Time at the inverter limit', lg('var(--act)', 'limit ' + num(META.ceiling_kw, 1) + ' kW', ''), clipCard, 'Lost energy = what clear-sky panels could have made while the output sat at the inverter\'s limit. It is an estimate, and more likely too low than too high.'));
+  }
+  /* battery */
+  const socPts = [[], []]; const xt = [];
+  for (let d = 1; d <= nd; d++) { const r = DAYMAP[k + '-' + pad(d)]; socPts[0].push([d, r && r.soc_min != null ? r.soc_min : null]); socPts[1].push([d, r && r.soc_max != null ? r.soc_max : null]); if (d === 1 || d % 5 === 0) xt.push([d, String(d)]); }
+  if (HB) h += sec('Battery', '<div class="two">' + card('Daily SOC range', lg('var(--ok)', 'daily maximum', '') + lg('var(--act)', 'daily minimum', ''), lineChart({W: 560, H: 240, x0: 1, x1: nd, y0: 0, y1: 100, step: 25, unit: 'SOC %', series: [{pts: socPts[1], c: 'var(--ok)'}, {pts: socPts[0], c: 'var(--act)'}], xt}), 'Each point is that day\'s lowest and highest state of charge.') +
+    card('Battery numbers', '', '<div class="kv"><div><span>Charged</span><b>' + num(m.charge, 0) + ' kWh</b></div><div><span>Discharged</span><b>' + num(m.discharge, 0) + ' kWh</b></div><div><span>Cycles (' + num(META.battery_kwh, 1) + ' kWh)</span><b>' + num(m.cycles, 1) + '</b></div><div><span>Round-trip efficiency</span><b>' + pct(m.rte_pct) + '</b></div><div><span>Lowest SOC</span><b>' + (m.soc_min ? num(m.soc_min.soc, 0) + ' % on ' + dLabel(m.soc_min.date) + ' at ' + esc(m.soc_min.time) : '—') + '</b></div><div><span>Nights at reserve</span><b>' + (m.nights_at_reserve || 0) + '</b></div></div>', 'Round trip = discharged over charged for the month; it ignores the change in stored energy between the first and last day.') + '</div>');
+  /* comparison */
+  const mets = [['PV kWh', m => m.pv, 0], ['Load kWh', m => m.load, 0], ['Import kWh', m => m.import, 1], ['Export kWh', m => m.export, 0], ['Self-sufficiency %', m => m.self_suff_pct, 1], ['Self-consumption %', m => m.self_cons_pct, 1], ...(HB ? [['Battery cycles', m => m.cycles, 1]] : []), ['$ saved', m => m.savings.total, 2, 1], ['Clipped kWh', m => m.clip && m.clip.lost_kwh, 0], ['Days with data', m => m.days, 0]];
+  const cmp = (o, f, d, mon) => { if (!o) return '<td class="mut">—</td><td class="mut">—</td>'; const a = f(m), b = f(o); const val = mon ? usd(b) : num(b, d); return '<td>' + val + '</td><td>' + (b ? (a >= b ? '+' : '−') + num(Math.abs((a - b) / b * 100), 0) + ' %' : '—') + '</td>'; };
+  if (pm || ly) h += sec('Comparison', '<div class="tbl"><table style="min-width:640px"><thead><tr><th>' + mLabel(k) + '</th><th></th><th>' + (pm ? mLabel(pm.month) : 'previous month') + '</th><th>change</th><th>' + (ly ? mLabel(ly.month) : 'same month last year') + '</th><th>change</th></tr></thead><tbody>' +
+    mets.map(r => '<tr><td>' + r[0] + '</td><td>' + (r[3] ? usd(r[1](m)) : num(r[1](m), r[2])) + '</td>' + cmp(pm, r[1], r[2], r[3]) + cmp(ly, r[1], r[2], r[3]) + '</tr>').join('') + '</tbody></table></div>');
+  else h += '<div class="banner">No neighbouring month or same month last year in the archive yet, so no comparison.</div>';
+  return h;
+}
+
+/* ---------- DAY VIEW ---------- */
+function archiveTiles(r) {
+  const sv = r.savings || {};
+  let t = '';
+  t += stat('Saved', usd(sv.total), '', 'rate ' + usd(sv.tariff) + ' · self-use ' + usd(sv.self) + ' · export ' + usd(sv.export) + (sv.assumed ? ' · assumed rates' : ''));
+  t += stat('Bill, no solar vs solar', usd(sv.bill_base) + ' <small>→</small> ' + usd(sv.bill_actual), '', 'energy-only ' + usd(sv.energy_cost));
+  t += stat('PV harvest', num(r.pv, 1), 'kWh', arraysLine(r.arrays || []) + (r.peak_kw != null ? (NA > 1 ? ' · ' : '') + 'peak ' + num(r.peak_kw, 1) + ' kW' : ''));
+  if (r.expected) { const e = r.expected; t += stat('Expected solar', num(e.kwh, 1), 'kWh', e.snow ? 'snow on the ground, panels may be covered' : e.pct == null ? 'part of the day is missing' : 'made ' + e.pct + ' % of it · ' + e.arrays.map((v, i) => '<span style="color:' + ACOL[i] + '">' + esc(NA > 1 ? SHORT[i] : '') + ' ' + (v > 1 ? num(e.could_arrays[i] / v * 100, 0) + ' %' : '—') + '</span>').join(' · '), e.judged && e.pct < 60 ? 'watch' : ''); }
+  t += stat('House load', num(r.load, 1), 'kWh', 'import ' + num(r.import, 1) + ' · export ' + num(r.export, 1));
+  t += stat2('Self-suff | self-cons', num(r.self_suff_pct, 1), '%', num(r.self_cons_pct, 1), '%', '');
+  if (HB && r.soc_min != null) t += stat('Battery SOC', num(r.soc_min, 0) + ' → ' + num(r.soc_max, 0), '%', (r.soc_min_t ? 'low at ' + esc(r.soc_min_t) : '') + ' · ' + num(r.charge, 1) + ' in / ' + num(r.discharge, 1) + ' out' + (r.at_reserve ? ' · hit reserve' : ''), r.at_reserve ? 'watch' : '');
+  if (r.clip) t += stat('Clipped', num(r.clip.lost_kwh, 1), 'kWh', r.clip.minutes + ' min at the limit · ' + usd(r.clip_usd) + (r.clip.uncertain ? ' · low confidence' : '') + '', r.clip.lost_kwh > 5 ? 'watch' : '');
+  if (r.v_max != null) t += stat('Grid volts max', num(r.v_max, 1), 'V', num(r.h_over, 1) + ' h above 254 V', r.v_max >= 260 ? 'act' : '');
+  t += stat('Data quality', num(r.completeness_pct, 0), '%', (r.source === '5min' ? '5-minute detail' : 'daily-totals tier') + (r.samples ? ' · ' + r.samples + ' samples' : '') + (r.partial ? ' · partial day' : ''), r.partial ? 'watch' : '');
+  return '<section class="stats">' + t + '</section>';
+}
+function dayView(ds, tok) {
+  const v = document.getElementById('view'), r = DAYMAP[ds];
+  navBar({t: 'day', id: ds});
+  window.scrollTo(0, 0);
+  const head = r ? verdictBox(r.partial ? 'watch' : '', 'Archive', dFull(ds) + ': ' + num(r.pv, 1) + ' kWh harvested, saved ' + usd(r.savings && r.savings.total),
+    'Self-sufficiency ' + pct(r.self_suff_pct) + ', load ' + num(r.load, 1) + ' kWh, export ' + num(r.export, 1) + ' kWh, import ' + num(r.import, 1) + ' kWh.',
+    [['info', r.source === '5min' ? '5-minute detail' : 'daily totals only'], r.partial ? ['watch', 'partial day'] : ['ok', 'full day']]) + archiveTiles(r)
+    : '<div class="banner watch"><b>' + dFull(ds) + ' is not in the archive.</b> It may be outside the downloaded range or missing from EG4.</div>';
+  v.innerHTML = head + '<div class="banner" id="dayload">' + (HTTP ? 'Loading the day report from the local server…' : 'Opened as a file: the day charts need the Solar Scorecard icon (it starts the local server). The archive row above comes from the saved data.') + '</div>';
+  if (!HTTP) return;
+  fetch('/api/day/' + ds, {cache: 'no-store'}).then(x => x.json()).then(j => {
+    if (tok !== RT) return;
+    const slot = document.getElementById('dayload');
+    if (!j || !j.ok) { if (slot) slot.innerHTML = '<b>No day report.</b> ' + esc((j && j.error) || 'The server could not build it.') + (r && r.source === 'daily' ? ' This day is from the daily-totals tier, so only the archive row is available.' : ' Only the archive row is shown.'); return; }
+    const rp = j.report || {}, ch = j.charts || {}, sv = j.savings || {};
+    let out = '';
+    const tone = {ok: '', watch: 'watch', act: 'act'}[rp.verdict] || '';
+    const tag = {ok: 'Verdict', watch: 'Verdict: watch', act: 'Verdict: act'}[rp.verdict] || 'Verdict';
+    out += verdictBox(tone, tag, esc(rp.summary || ''), esc(rp.detail || ''), (rp.chips || []).map(c => [c.status || 'ok', c.label]));
+    /* savings breakdown */
+    out += sec('Savings that day', '<div class="stats">' +
+      stat('Saved', usd(sv.total), '', sv.assumed ? 'assumed rates (from ' + esc(sv.rate_from || '') + ')' : 'rates from ' + esc(sv.rate_from || ''), 'ok') +
+      stat('Rate effect', usd(sv.tariff), '', 'cheaper tariff vs baseline') + stat('Self-use', usd(sv.self), '', 'solar the house used itself') + stat('Export credit', usd(sv.export), '', 'kWh sold to the grid') +
+      stat('Bill, no solar', usd(sv.bill_base), '', 'what the day would cost') + stat('Bill, with solar', usd(sv.bill_actual), '', 'energy ' + usd(sv.energy_cost)) + '</div>');
+    if ((rp.stats || []).length) out += sec('Day readouts', '<div class="stats">' + rp.stats.map(q => { const m = String(q.value).match(/^(.*?)\s+([^\d\s.,\-+−][^\s]*)$/); const [val, unit] = m ? [m[1], m[2]] : [q.value, '']; return stat(esc(q.label), esc(val), esc(unit), esc(q.sub || '')); }).join('') + '</div>');
+    const dot = s => '<span style="color:var(--' + ({ok: 'ok', info: 'info', watch: 'watch', act: 'act'}[s] || 'faint') + ')">●</span> ';
+    if ((rp.alarms || []).length || (rp.temperatures || []).length) out += sec('Alarms and temperatures', '<div class="two"><div class="tbl"><table style="min-width:0"><thead><tr><th>Alarm</th><th>Count</th><th>Last</th></tr></thead><tbody>' +
+      (rp.alarms || []).map(a => '<tr><td>' + dot(a.verdict) + esc(a.alarm) + '</td><td>' + esc(a.count) + '</td><td>' + esc(String(a.last || '').slice(11, 16)) + '</td></tr>').join('') + '</tbody></table></div><div class="tbl"><table style="min-width:0"><thead><tr><th>Sensor (' + esc(rp.temp_unit || '') + ')</th><th>Min</th><th>Typical</th><th>Max</th></tr></thead><tbody>' +
+      (rp.temperatures || []).map(q => '<tr><td>' + dot(q.status) + esc(q.sensor) + '</td><td>' + esc(q.min) + '</td><td>' + esc(q.typical) + '</td><td>' + esc(q.max) + '</td></tr>').join('') + '</tbody></table></div></div>');
+    const cc = k => ch[k] ? '<div class="chart">' + ch[k] + '</div>' : '';
+    out += sec('Charts', '<div class="two">' + [['pv_ac', 'PV and inverter output'], ['harvest', 'Harvest by array'], ['energy', 'Load, export, import'], ['grid_voltage', 'Grid voltage'], ...(HB ? [['soc', 'Battery state of charge'], ['cell_voltage', 'Cell voltage']] : []), ['temperatures', 'Temperatures']].map(q => ch[q[0]] ? card(q[1], '', cc(q[0])) : '').join('') + '</div>');
+    if ((rp.findings || []).length) out += sec('Findings', '<div class="ledger">' + rp.findings.map(f => { const sev = f.severity || 'info'; return '<div class="row"><span class="pill p-' + esc(sev) + '">' + ({ok: 'OK', watch: 'Watch', act: 'Act', info: 'Note'}[sev] || esc(sev)) + '</span><span class="t">' + esc(f.title) + '</span><span class="d">' + esc(f.detail) + (f.action ? '<span class="act"><b>Next:</b> ' + esc(f.action) + '</span>' : '') + '</span></div>'; }).join('') + '</div>');
+    if ((rp.checks || []).length) out += sec('All ' + rp.checks.length + ' checks', '<div class="tbl"><table><tbody>' + rp.checks.map(c => '<tr><td class="l">' + dot(c.status) + esc(c.check) + '</td><td class="l" style="white-space:normal">' + esc(c.result) + '</td></tr>').join('') + '</tbody></table></div>');
+    if ((rp.actions || []).length) out += sec('Suggested actions', '<ol class="todo">' + rp.actions.map(a => '<li><span>' + esc(a) + '</span></li>').join('') + '</ol>');
+    if (slot) { const wrap = document.createElement('div'); wrap.className = 'wrap'; wrap.style.gap = '22px'; wrap.innerHTML = out; slot.replaceWith(wrap); }
+  }).catch(err => {
+    if (tok !== RT) return;
+    const slot = document.getElementById('dayload');
+    if (slot) slot.innerHTML = '<b>Could not reach the local server</b> (' + esc(err.message) + '). Showing the archive row only. Start Solar Scorecard from its icon for the day charts.';
+  });
+}
+
+/* ---------- header, live, footer ---------- */
+function header() {
+  document.getElementById('sys').textContent = (META.system ? ' · ' + META.system : '') + (META.battery_kwh ? ' · ' + num(META.battery_kwh, META.battery_kwh % 1 ? 1 : 0) + ' kWh battery' : '');
+  document.getElementById('through').textContent = 'Data through ' + (META.complete_through || '—') + ' · updated ' + String(META.generated || '').replace('T', ' ');
+  const f = [];
+  f.push('<div>' + esc(META.rates_footer || '') + '</div>');
+  if (EX) f.push('<div>· Sunshine history: <a href="https://open-meteo.com/">Open-Meteo.com</a> (CC BY 4.0), using a rounded location.</div>');
+  (META.notes || []).forEach(n => f.push('<div>· ' + esc(n) + '</div>'));
+  if (hasPB) (PB.estimated_periods || []).forEach(p => f.push('<div>· Estimated period ' + esc(p.start) + ' to ' + esc(p.end) + ': ' + usd(p.per_year, 0) + '/yr. ' + esc(p.note || '') + '</div>'));
+  f.push('<div>· Page built ' + esc(String(META.generated || '').replace('T', ' ')) + ' by Solar Scorecard ' + esc(META.version || '') + ' from the data on this computer, checks from EG4 Solar Report ' + esc(META.engine || '') + '. ' + (EX ? 'Only a rounded location is sent out, for the sunshine history.' : 'Nothing leaves this computer.') + '</div>');
+  document.getElementById('foot').innerHTML = f.join('');
+}
+function latest() {
+  const d = DAYS.length ? DAYS[DAYS.length - 1] : null, el = document.getElementById('live');
+  if (!d) { el.style.display = 'none'; return; }
+  const at = String(META.last_sample || '').slice(11, 16);
+  el.innerHTML = '<span class="k">' + (d.date === TODAY ? 'Today' + (at ? ' to ' + at : '') : dLabel(d.date)) + '</span><span class="money">' + usd(d.savings && d.savings.total) + ' saved</span><span>PV <b>' + num(d.pv, 1) + '</b> · load <b>' + num(d.load, 1) + '</b> · import <b>' + num(d.import, 1) + '</b> · export <b>' + num(d.export, 1) + '</b> kWh</span>';
+}
+header();
+render();
+latest();
+if (HTTP) {
+  const ping = () => fetch('/api/ping', {cache: 'no-store'}).catch(() => {});
+  ping(); setInterval(ping, 60 * 1000);
+}
+</script>
+</body>
+</html>

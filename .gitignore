@@ -1,0 +1,10 @@
+# Personal settings and data when running from a checkout. Never commit these.
+local/
+config/
+data/
+dashboard/
+*.lnk
+__pycache__/
+.pytest_cache/
+.venv/
+venv/
