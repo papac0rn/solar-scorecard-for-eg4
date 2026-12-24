@@ -753,7 +753,7 @@ function dayView(ds, tok) {
   navBar({t: 'day', id: ds});
   window.scrollTo(0, 0);
   const head = r ? verdictBox(r.partial ? 'watch' : '', 'Archive', dFull(ds) + ': ' + num(r.pv, 1) + ' kWh harvested, saved ' + usd(r.savings && r.savings.total),
-    'Self-sufficiency ' + pct(r.self_suff_pct) + ', load ' + num(r.load, 1) + ' kWh, export ' + num(r.export, 1) + ' kWh, import ' + num(r.import, 1) + ' kWh.',
+    'Self-sufficiency ' + pct(r.self_suff_pct) + ', load ' + num(r.load, 1) + ' kWh, export ' + num(r.export, 1) + ' kWh, import ' + num(r.import, 1) + ' kWh' + (r.grid_charge > 1 ? ', of which ' + num(r.grid_charge, 1) + ' kWh charged the battery. You paid for that power this day; it saves money when the house uses it later.' : '.'),
     [['info', r.source === '5min' ? '5-minute detail' : 'daily totals only'], r.partial ? ['watch', 'partial day'] : ['ok', 'full day']]) + archiveTiles(r)
     : '<div class="banner watch"><b>' + dFull(ds) + ' is not in the archive.</b> It may be outside the downloaded range or missing from EG4.</div>';
   v.innerHTML = head + '<div class="banner" id="dayload">' + (HTTP ? 'Loading the day report from the local server…' : 'Opened as a file: the day charts need the Solar Scorecard icon (it starts the local server). The archive row above comes from the saved data.') + '</div>';

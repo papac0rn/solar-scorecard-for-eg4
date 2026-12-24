@@ -367,6 +367,18 @@ def _rolling_mean(t: list[datetime], v: list[float | None], minutes: float) -> t
     return best, best_t
 
 
+def _day_total(values: Sequence[float | None], times: Sequence[datetime]) -> float:
+    """A day counter's total. Some nights it resets late, and the first samples still hold yesterday's count."""
+    seen = [(v, ts) for v, ts in zip(values, times) if v is not None]
+    start = 0
+    for i in range(1, len(seen)):
+        if seen[i][1].hour >= 1:
+            break
+        if seen[i][0] < seen[i - 1][0]:
+            start = i
+    return max((v for v, _ts in seen[start:]), default=0.0)
+
+
 def _build_ctx(log: Log, settings: dict[str, Any], start: date, end: date) -> Ctx:
     ctx = Ctx(log=log, settings=settings, start=start, end=end)
     t = log.t
@@ -413,10 +425,12 @@ def _build_ctx(log: Log, settings: dict[str, Any], start: date, end: date) -> Ct
         idx = ctx.day_idx[d]
 
         def day_max(col: str) -> float:
-            return max(_vals(log.f(col)[i] for i in idx) or [0.0])
+            return _day_total([log.f(col)[i] for i in idx], [t[i] for i in idx])
 
         arrays = [day_max(f"ePv{k + 1}Day") for k in range(count)]
         export, imp, inv = day_max("eToGridDay"), day_max("eToUserDay"), day_max("eInvDay")
+        # Grid power that went into the battery is not house load
+        inv -= min(day_max("eRecDay"), imp)
         socs = _vals(soc[i] for i in idx)
         volts = _vals(vacr[i] for i in idx)
         over = sum(1 for i in idx if (vacr[i] or 0) > ANSI_SERVICE_LIMIT_V)
@@ -432,7 +446,7 @@ def _build_ctx(log: Log, settings: dict[str, Any], start: date, end: date) -> Ct
             "load": round(inv + imp - export, 1),
             "export": round(export, 1),
             "import": round(imp, 1),
-            "self_pct": round((1 - imp / (inv + imp - export)) * 100, 1) if inv + imp - export > 0 else None,
+            "self_pct": round(max(1 - imp / (inv + imp - export), 0) * 100, 1) if inv + imp - export > 0 else None,
             "charge": round(day_max("eChgDay"), 1),
             "discharge": round(day_max("eDisChgDay"), 1),
             "soc_min": min(socs) if socs else None,
@@ -1476,8 +1490,11 @@ def rule_data_counter_crosscheck(c: Ctx) -> Check:
     day_sum = sum(d["pv"] for d in c.daily)
     first = 0.0
     for k in range(1, len(c.array_names) + 1):
-        v = log.f(f"ePv{k}Day")[0]
-        first += v or 0
+        col = log.f(f"ePv{k}Day")
+        day_one = c.day_idx[c.days[0]]
+        # Yesterday's count, still showing before a late reset, is not part of the first day
+        if (col[0] or 0) <= _day_total([col[i] for i in day_one], [log.t[i] for i in day_one]):
+            first += col[0] or 0
     life, logged = 0.0, False
     for k in range(1, len(c.array_names) + 1):
         vals = _vals(log.f(f"ePv{k}All"))
@@ -1737,7 +1754,7 @@ def apply_known_issues(checks: list[Check], known_ids: set[str]) -> list[Check]:
 def self_sufficiency_tile(c: Ctx) -> dict[str, str]:
     load = sum(d["load"] for d in c.daily)
     imp = sum(d["import"] for d in c.daily)
-    pct = (load - imp) / load * 100 if load > 0 else None
+    pct = max(load - imp, 0) / load * 100 if load > 0 else None
     return {"label": "Self-sufficiency", "value": f"{pct:.1f} %" if pct is not None else "–",
             "sub": f"{imp:.1f} of {load:.0f} kWh from the grid" if pct is not None else ""}
 
@@ -1881,7 +1898,7 @@ def _stats(c: Ctx) -> list[dict[str, str]]:
     stats.append({"label": "Imported", "value": f"{imp:.1f} kWh",
                   "sub": f"≈ ${imp * rate:.2f} at {rate * 100:.1f}¢" if rate else ""})
     stats.append(self_sufficiency_tile(c))
-    avoided, credit_v = (load - imp) * rate, export * credit
+    avoided, credit_v = max(load - imp, 0) * rate, export * credit
     stats.append({"label": "Value", "value": f"≈ ${avoided + credit_v:.0f}",
                   "sub": f"${avoided:.0f} avoided + ${credit_v:.0f} export credit"})
     socs = _vals(log.f("SOC(%)"))
@@ -1917,7 +1934,7 @@ def _summary(c: Ctx, checks: Sequence[Check], verdict: str) -> tuple[str, str]:
     lead = {"healthy": "Good", "watch": "Mostly good", "act": "Needs attention this"}[verdict]
     pv_logged = any(_vals(c.log.f(f"ePv{k}Day")) for k in (1, 2, 3))
     first = (f"{lead} {span}. " + (f"{pv:.0f} kWh harvested" if pv_logged else "PV energy not logged")
-             + (f", {(1 - imp / load) * 100:.1f} % self-supplied" if load else "")
+             + (f", {max(1 - imp / load, 0) * 100:.1f} % self-supplied" if load else "")
              + (", zero faults." if faults.severity == "ok" else ("" if faults.severity == "no_data" else ", with inverter faults.")))
     worst = sorted((x for x in checks if x.severity in ("act", "watch")),
                    key=lambda x: -SEVERITY_ORDER[x.severity])
@@ -2047,7 +2064,7 @@ def build_report_from_rows(
         "load": round(sum(d["load"] for d in c.daily), 1),
         "export": round(sum(d["export"] for d in c.daily), 1),
         "import": round(sum(d["import"] for d in c.daily), 1),
-        "self_pct": (round((1 - sum(d["import"] for d in c.daily) / sum(d["load"] for d in c.daily)) * 100, 1)
+        "self_pct": (round(max(1 - sum(d["import"] for d in c.daily) / sum(d["load"] for d in c.daily), 0) * 100, 1)
                      if sum(d["load"] for d in c.daily) > 0 else None),
         "h_over": round(sum(d["h_over"] for d in c.daily), 1),
         "clip_min": sum(d["clip_min"] for d in c.daily),

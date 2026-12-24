@@ -50,8 +50,9 @@ def weather_hours(first: date, last: date, rng: random.Random) -> dict[str, list
     return hours
 
 
-def simulate(first: date, last: date, n: int, hours: dict[str, list], form: dict, weak: tuple | None, rng: random.Random):
-    """Yield (day, rows) of 5-minute samples. `weak` = (array, from, to, factor)."""
+def simulate(first: date, last: date, n: int, hours: dict[str, list], form: dict, weak: tuple | None, rng: random.Random,
+             storm: date | None = None):
+    """Yield (day, rows) of 5-minute samples. `weak` = (array, from, to, factor); on `storm` the grid fills the battery."""
     from scorecard import expected
     tz, limit, cap = ZoneInfo(TZ), float(form["ceiling_kw"] or 99), float(form["battery_kwh"] or 0)
     s_sys = json.loads((Path(os.environ["SOLAR_SCORECARD_HOME"]) / "config" / "system.json").read_text(encoding="utf-8"))
@@ -60,10 +61,10 @@ def simulate(first: date, last: date, n: int, hours: dict[str, list], form: dict
     kw = {}
     for text, row in hours.items():
         kw[text] = expected.hour_kw(datetime.fromisoformat(text).replace(tzinfo=timezone.utc), row, cfg, lat, lon)
-    soc, life = 0.6 * cap, [0.0] * 8
+    soc, life = 0.6 * cap, [0.0] * 9
     d = first
     while d <= last:
-        day_noise, rows, tot = rng.gauss(1, 0.04), [], [0.0] * 8
+        day_noise, rows, tot = rng.gauss(1, 0.04), [], [0.0] * 9
         for m in range(2, 1440, 5):
             t = datetime(d.year, d.month, d.day) + timedelta(minutes=m)
             u = t.replace(tzinfo=tz).astimezone(timezone.utc).replace(tzinfo=None)
@@ -96,9 +97,13 @@ def simulate(first: date, last: date, n: int, hours: dict[str, list], form: dict
             if ac > limit:                                        # clipped
                 pv = [x * (1 - (ac - limit) / 0.96 / total) for x in pv]
                 ac = limit
-            exp, imp = max(ac - load, 0), max(load - ac, 0)
+            rec = 0.0
+            if d == storm and 1 <= h < 5:                         # charging from the grid, which also carries the house
+                rec, ch, dis, ac = min(6, max(cap - soc, 0) * 12), 0.0, 0.0, 0.0
+            exp, imp = max(ac - load, 0), max(load - ac, 0) + rec
+            ch += rec
             soc = min(max(soc + (ch * 0.96 - dis / 0.96) / 12, 0), cap or 0)
-            for i, v in enumerate([*(pv + [0, 0, 0])[:3], ac, ch, dis, exp, imp]):
+            for i, v in enumerate([*(pv + [0, 0, 0])[:3], ac, ch, dis, exp, imp, rec]):
                 tot[i] += v / 12
                 life[i] += v / 12
             p = (pv + [0, 0, 0])[:3]
@@ -108,9 +113,9 @@ def simulate(first: date, last: date, n: int, hours: dict[str, list], form: dict
                    **{f"vpv{i + 1}": str(round(390 - 20 * i + rng.uniform(-6, 6), 1)) if p[i] > 0.02 else "0" for i in range(3)},
                    "vBat(V)": str(round(51 + 3 * (soc / cap if cap else 0), 1)), "SOC(%)": f"{round(soc / cap * 100) if cap else 0}%",
                    **{f"ppv{i + 1}": round(p[i] * 1000) for i in range(3)}, "pCharge": round(ch * 1000), "pDisCharge": round(dis * 1000),
-                   "vacr": str(round(volts, 1)), "fac": "60.0", "pinv": round(ac * 1000), "prec": 0, "pf": "1", "vepsr": str(round(volts, 1)),
+                   "vacr": str(round(volts, 1)), "fac": "60.0", "pinv": round(ac * 1000), "prec": round(rec * 1000), "pf": "1", "vepsr": str(round(volts, 1)),
                    "feps": "60.0", "peps": 0, "seps": 0, "pToGrid": round(exp * 1000), "pToUser": round(imp * 1000), "pLoad": str(round(load * 1000))}
-            names = ("ePv1", "ePv2", "ePv3", "eInv", "eChg", "eDisChg", "eToGrid", "eToUser")
+            names = ("ePv1", "ePv2", "ePv3", "eInv", "eChg", "eDisChg", "eToGrid", "eToUser", "eRec")
             row |= {f"{x}Day": str(round(v, 1)) for x, v in zip(names, tot)} | {f"{x}All": str(round(v + 5000, 1)) for x, v in zip(names, life)}
             row |= {"faultCode": "0x0", "warningCode": code, "tinner": 38.0, "tradiator1": round(32 + ac * 1.8, 1), "tradiator2": round(31 + ac * 1.8, 1),
                     "tBat": 21.0, "maxChgCurr": "400", "maxDischgCurr": "400", "MaxCellVoltage": "3.332", "MinCellVoltage": "3.325",
@@ -121,7 +126,7 @@ def simulate(first: date, last: date, n: int, hours: dict[str, list], form: dict
 
 
 def make(folder: Path, days: int = 40, n: int = 2, end: date | None = None, form: dict | None = None,
-         weak: tuple | None = None, seed: int = 7) -> dict:
+         weak: tuple | None = None, seed: int = 7, storm: date | None = None) -> dict:
     import xlwt
     os.environ["SOLAR_SCORECARD_HOME"] = str(folder)
     if str(APP) not in sys.path:
@@ -158,7 +163,7 @@ def make(folder: Path, days: int = 40, n: int = 2, end: date | None = None, form
                     ws.write(r, c, row[h])
         book.save(str(exports / f"export-{chunk[0][0]}_to_{chunk[-1][0]}.xls"))
         chunk.clear()
-    for item in simulate(first, end, n, hours, full, weak, rng):
+    for item in simulate(first, end, n, hours, full, weak, rng, storm):
         chunk.append(item)
         if len(chunk) == 10:
             flush()

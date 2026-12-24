@@ -78,3 +78,26 @@ def test_no_data_yet(tmp_path):
     for f in (tmp_path / "data" / "exports").glob("*"):
         f.unlink()
     assert build(tmp_path)["days"] == []
+
+
+def test_grid_power_into_the_battery_is_not_house_load(tmp_path):
+    storm = date.today() - timedelta(days=3)
+    demo.make(tmp_path, 10, 2, storm=storm)
+    days = {r["date"]: r for r in build(tmp_path)["days"]}
+    day = days.pop(storm.isoformat())
+    usual = sum(r["load"] for r in days.values()) / len(days)
+    assert day["grid_charge"] > 5 and all(r["grid_charge"] == 0 for r in days.values())
+    assert day["load"] == pytest.approx(usual, abs=3)
+    assert day["balance"]["load_grid"] <= day["import"] - day["grid_charge"] + 0.2
+    assert 0 <= day["self_suff_pct"] <= 100
+
+
+def test_daily_totals_leave_out_grid_charging(tmp_path, monkeypatch):
+    from scorecard import summarize
+    csv = tmp_path / "daily.csv"
+    csv.write_text("date,ePv1Day,ePv2Day,ePv3Day,eInvDay,eRecDay,eChgDay,eDisChgDay,eToGridDay,eToUserDay\n"
+                   "2026-01-05,40,0,0,60,400,389,9,0,960\n", encoding="utf-8")      # tenths of a kWh
+    monkeypatch.setattr(summarize, "DAILY_CSV", csv)
+    day = summarize._daily_tier()["2026-01-05"]
+    assert (day["load"], day["grid_charge"], day["import"], day["self_suff_pct"]) == (62.0, 40.0, 96.0, 0)
+    assert day["balance"]["load_grid"] == 56.0

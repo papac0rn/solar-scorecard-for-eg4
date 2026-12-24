@@ -1,7 +1,7 @@
 """Per-day physical summaries from the archive, cached in summaries.json (savings are applied at build time).
 
 Day totals come from the engine's analyzer (PV = ΣePv*, import = eToUser, export = eToGrid, load = eInv + eToUser −
-eToGrid). Clipped samples come from clipping.py at the inverter's output limit in system.json; the lost energy comes
+eToGrid − eRec, the grid power that charged the battery). Clipped samples come from clipping.py at the inverter's output limit in system.json; the lost energy comes
 from sunmodel.py once the arrays are known, else from clipping.py's shoulder fit. Flow attribution (PV→load,
 PV→battery, battery→load) is computed per sample and only used to split the measured totals.
 """
@@ -16,7 +16,7 @@ from . import expected, sunmodel
 from .archive import load_index, refresh_index
 from .common import DAILY_CSV, HISTORY, INDEX, SUMMARIES, engine, fingerprint, load_pure, read_json, system, write_json
 
-VERSION = 1
+VERSION = 2
 PROFILE_BINS = 96            # 15-minute bins for the time-of-day heatmap
 MIN_SAMPLES_FOR_CLIP = 200   # partial days are not fitted
 
@@ -76,8 +76,9 @@ def summarize_day(d: date, rows: list[dict[str, Any]]) -> dict[str, Any]:
         bat_load += min(e_dis, max(e_ld - a, 0))
 
     p, ld, imp, exp = row["pv"], row["load"], row["import"], row["export"]
+    grid_chg = min(analyzer._day_total(log.f("eRecDay"), log.t), imp)   # bought to charge the battery, not house load
     to_batt = min(pv_bat, max(p - exp, 0))
-    from_grid = min(imp, ld)
+    from_grid = min(imp - grid_chg, ld)
     from_batt = min(bat_load, max(ld - from_grid, 0))
     balance = {
         "pv_self": _r(max(p - exp - to_batt, 0)), "pv_batt": _r(to_batt), "pv_export": _r(exp),
@@ -130,7 +131,7 @@ def summarize_day(d: date, rows: list[dict[str, Any]]) -> dict[str, Any]:
         "samples": n, "interval_min": round(log.interval, 1),
         "completeness_pct": round(min(n / full, 1) * 100), "partial": row["partial"], "through": row["through"],
         "pv": p, "arrays": row["arrays"], "peak_kw": row["peak_kw"],
-        "load": ld, "import": imp, "export": exp, "charge": row["charge"], "discharge": row["discharge"],
+        "load": ld, "grid_charge": _r(grid_chg, 1), "import": imp, "export": exp, "charge": row["charge"], "discharge": row["discharge"],
         "self_suff_pct": row["self_pct"],
         "self_cons_pct": round((p - exp) / p * 100, 1) if p > 0 else None,
         "soc_min": soc_min, "soc_min_t": soc_min_t.strftime("%H:%M") if soc_min_t else None,
@@ -165,15 +166,16 @@ def _daily_tier() -> dict[str, dict[str, Any]]:
             if not any((pv, g("eInvDay"), g("eToUserDay"))):
                 continue
             imp, exp = g("eToUserDay"), g("eToGridDay")
-            load = round(g("eInvDay") + imp - exp, 1)
+            grid_chg = min(g("eRecDay"), imp)   # bought to charge the battery, not house load
+            load = round(g("eInvDay") + imp - exp - grid_chg, 1)
             out[r["date"]] = {
                 "date": r["date"], "source": "daily", "partial": False,
-                "pv": round(pv, 1), "arrays": [round(a, 1) for a in arrays], "load": load,
+                "pv": round(pv, 1), "arrays": [round(a, 1) for a in arrays], "load": load, "grid_charge": round(grid_chg, 1),
                 "import": round(imp, 1), "export": round(exp, 1),
                 "charge": round(g("eChgDay"), 1), "discharge": round(g("eDisChgDay"), 1),
-                "self_suff_pct": round((1 - imp / load) * 100, 1) if load > 0 else None,
+                "self_suff_pct": round(max(1 - imp / load, 0) * 100, 1) if load > 0 else None,
                 "self_cons_pct": round((pv - exp) / pv * 100, 1) if pv > 0 else None,
-                "balance": {"pv_export": round(exp, 1), "load_grid": round(min(imp, load), 1),
+                "balance": {"pv_export": round(exp, 1), "load_grid": round(min(imp - grid_chg, load), 1),
                             "residual": round(pv + imp + g("eDisChgDay") - load - exp - g("eChgDay"), 2)},
             }
     return out

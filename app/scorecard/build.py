@@ -73,7 +73,7 @@ def _rollup(rows: list[dict[str, Any]], battery_kwh: float) -> dict[str, Any]:
     t["days_5min"] = sum(1 for r in rows if r["source"] == "5min")
     t["days_daily"] = sum(1 for r in rows if r["source"] == "daily")
     t["partial_days"] = [r["date"] for r in rows if r.get("partial")]
-    t["self_suff_pct"] = _r((1 - t["import"] / t["load"]) * 100) if t["load"] > 0 else None
+    t["self_suff_pct"] = _r(max(1 - t["import"] / t["load"], 0) * 100) if t["load"] > 0 else None
     t["self_cons_pct"] = _r((t["pv"] - t["export"]) / t["pv"] * 100) if t["pv"] > 0 else None
     t["cycles"] = _r(t["discharge"] / battery_kwh) if battery_kwh else None
     t["rte_pct"] = _r(t["discharge"] / t["charge"] * 100) if t["charge"] > 0 else None
@@ -362,7 +362,7 @@ def build_data(summ: dict[str, Any], progress: Any = None) -> dict[str, Any]:
             "tax_on_credit": rr.get("tax_on_credit"),
             "engine": engine().get("version"),
             "notes": [
-                "Import = eToUser, export = eToGrid (grid-side meters); load = inverter output + import − export.",
+                "Import = eToUser, export = eToGrid (grid-side meters); load = inverter output + import − export − grid power that charged the battery.",
                 "Times are local time, including daylight saving.",
                 "Savings = the bill you would have had without solar − the bill you have with it, from the rates in Settings.",
                 "Days from the daily-totals tier (EG4 purged their 5-minute data) have no clipping, flows or profile.",
