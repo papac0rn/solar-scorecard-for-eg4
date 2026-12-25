@@ -369,14 +369,21 @@ def _rolling_mean(t: list[datetime], v: list[float | None], minutes: float) -> t
 
 def _day_total(values: Sequence[float | None], times: Sequence[datetime]) -> float:
     """A day counter's total. Some nights it resets late, and the first samples still hold yesterday's count."""
-    seen = [(v, ts) for v, ts in zip(values, times) if v is not None]
-    start = 0
-    for i in range(1, len(seen)):
-        if seen[i][1].hour >= 1:
+    return max((v for v in values[late_reset(values, times) or 0:] if v is not None), default=0.0)
+
+
+def late_reset(values: Sequence[float | None], times: Sequence[datetime]) -> int | None:
+    """Where a day's counter dropped in the first hour. The samples before it still hold yesterday's count."""
+    found, before = None, None
+    for i, (v, ts) in enumerate(zip(values, times)):
+        if ts.hour >= 1:
             break
-        if seen[i][0] < seen[i - 1][0]:
-            start = i
-    return max((v for v, _ts in seen[start:]), default=0.0)
+        if v is None:
+            continue
+        if before is not None and v < before:
+            found = i
+        before = v
+    return found
 
 
 def _build_ctx(log: Log, settings: dict[str, Any], start: date, end: date) -> Ctx:
@@ -443,7 +450,7 @@ def _build_ctx(log: Log, settings: dict[str, Any], start: date, end: date) -> Ct
             "pv": round(sum(arrays), 1),
             "arrays": [round(a, 1) for a in arrays],
             "peak_kw": round(max(_vals(ctx.pv_kw[i] for i in idx) or [0]), 1),
-            "load": round(inv + imp - export, 1),
+            "load": round(max(inv + imp - export, 0.0), 1),
             "export": round(export, 1),
             "import": round(imp, 1),
             "self_pct": round(max(1 - imp / (inv + imp - export), 0) * 100, 1) if inv + imp - export > 0 else None,
@@ -1493,7 +1500,7 @@ def rule_data_counter_crosscheck(c: Ctx) -> Check:
         col = log.f(f"ePv{k}Day")
         day_one = c.day_idx[c.days[0]]
         # Yesterday's count, still showing before a late reset, is not part of the first day
-        if (col[0] or 0) <= _day_total([col[i] for i in day_one], [log.t[i] for i in day_one]):
+        if late_reset([col[i] for i in day_one], [log.t[i] for i in day_one]) is None:
             first += col[0] or 0
     life, logged = 0.0, False
     for k in range(1, len(c.array_names) + 1):
@@ -2088,6 +2095,7 @@ def build_report_from_rows(
         "codes": occ["fault"] + occ["warning"] + occ["bms"],
         "mppt": mppt_rows(c),
         "battery_kwh": c.battery_kwh,
+        "soc_floor": c.soc_floor,
         "thresholds": thresholds,
         "firmware": settings.get("firmware"),
         "backup": backup_readiness(c),

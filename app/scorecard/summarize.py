@@ -167,7 +167,7 @@ def _daily_tier() -> dict[str, dict[str, Any]]:
                 continue
             imp, exp = g("eToUserDay"), g("eToGridDay")
             grid_chg = min(g("eRecDay"), imp)   # bought to charge the battery, not house load
-            load = round(g("eInvDay") + imp - exp - grid_chg, 1)
+            load = round(max(g("eInvDay") + imp - exp - grid_chg, 0), 1)
             out[r["date"]] = {
                 "date": r["date"], "source": "daily", "partial": False,
                 "pv": round(pv, 1), "arrays": [round(a, 1) for a in arrays], "load": load, "grid_charge": round(grid_chg, 1),

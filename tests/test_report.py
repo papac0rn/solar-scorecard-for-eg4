@@ -101,3 +101,12 @@ def test_daily_totals_leave_out_grid_charging(tmp_path, monkeypatch):
     day = summarize._daily_tier()["2026-01-05"]
     assert (day["load"], day["grid_charge"], day["import"], day["self_suff_pct"]) == (62.0, 40.0, 96.0, 0)
     assert day["balance"]["load_grid"] == 56.0
+
+
+def test_daily_house_load_is_never_negative(tmp_path, monkeypatch):
+    from scorecard import summarize
+    csv = tmp_path / "daily.csv"
+    csv.write_text("date,ePv1Day,ePv2Day,ePv3Day,eInvDay,eRecDay,eChgDay,eDisChgDay,eToGridDay,eToUserDay\n"
+                   "2026-01-05,40,0,0,0,0,0,0,12,10\n", encoding="utf-8")
+    monkeypatch.setattr(summarize, "DAILY_CSV", csv)
+    assert summarize._daily_tier()["2026-01-05"]["load"] == 0

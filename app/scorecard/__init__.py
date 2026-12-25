@@ -1,3 +1,3 @@
 """Solar Scorecard for EG4: archive, updater, summaries, savings and payback, dashboard, local server."""
 
-VERSION = "0.1.1"
+VERSION = "0.1.2"
